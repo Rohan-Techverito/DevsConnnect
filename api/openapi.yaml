@@ -1,0 +1,751 @@
+openapi: 3.1.0
+info:
+  title: DevsConnect API
+  version: 1.0.0
+  description: |
+    JSON API of the DevsConnect backend, transcribed from the Express/Prisma
+    implementation. It describes the behaviour the application actually has.
+
+    Cross-cutting behaviour:
+      * Application errors are reported inside a 200 response body through the
+        `status` field (string or number); only a few paths use HTTP status codes
+        (404 for an unknown user, 500 for the institute lookup).
+      * Route matching is case-insensitive and tolerates trailing slashes.
+      * Requests are unauthenticated except for GET /api/v1/user/userAuth, which
+        verifies the raw JWT from the `Authorization` header (no `Bearer ` prefix).
+      * Datetimes are UTC with millisecond precision, e.g. 2026-12-08T07:02:20.882Z.
+servers:
+  - url: /
+paths:
+  /api/v1/user/register:
+    post:
+      operationId: registerUser
+      summary: Register a user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '200':
+          description: Registration result; failures carry `status` 400/500 inside the body.
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - $ref: '#/components/schemas/ApiMessage'
+                  - $ref: '#/components/schemas/RegisterSuccess'
+  /api/v1/user/login:
+    get:
+      operationId: loginUser
+      summary: Log in with email and password passed as query parameters
+      parameters:
+        - name: email
+          in: query
+          required: true
+          schema: {type: string}
+        - name: password
+          in: query
+          required: false
+          schema: {type: string}
+      responses:
+        '200':
+          description: Login result; invalid credentials are reported with body `status` 400.
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - $ref: '#/components/schemas/LoginSuccess'
+                  - $ref: '#/components/schemas/ApiMessage'
+  /api/v1/user/userAuth:
+    get:
+      operationId: checkAuth
+      summary: Verify the JWT sent in the Authorization header
+      security:
+        - token: []
+      responses:
+        '200':
+          description: The token is valid.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok]
+                properties:
+                  ok: {type: boolean}
+        '401':
+          description: The token is missing or invalid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiMessage'
+  /api/v1/posts/createPost:
+    post:
+      operationId: createPost
+      summary: Create a post with a thumbnail upload
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [Title, Description, technologiesUsed, userId, thumbnailImage]
+              properties:
+                Title: {type: string}
+                Description: {type: string}
+                gitHubLink: {type: string}
+                deployedLink: {type: string}
+                demoVideoLink: {type: string}
+                technologiesUsed:
+                  type: string
+                  description: Comma separated list; split into an array without trimming.
+                userId: {type: string}
+                thumbnailImage:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: Upload result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiMessage'
+  /api/v1/posts/getPosts:
+    get:
+      operationId: getPosts
+      summary: List posts, oldest first
+      parameters:
+        - name: userId
+          in: query
+          required: false
+          schema: {type: integer}
+          description: Restrict to one author.
+        - name: currentUserId
+          in: query
+          required: false
+          schema: {type: integer}
+          description: Adds each post's contribution request of this user (status only).
+      responses:
+        '200':
+          description: Post list.
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - $ref: '#/components/schemas/PostList'
+                  - $ref: '#/components/schemas/ApiMessage'
+  /api/v1/posts/getPost/{id}:
+    get:
+      operationId: getPost
+      summary: Get one post with its accepted contribution requests
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: integer}
+        - name: currentUserId
+          in: query
+          required: false
+          schema: {type: integer}
+          description: When present the endpoint returns the whole post list instead.
+      responses:
+        '200':
+          description: A post, or a post list when currentUserId is supplied; unknown ids return body `status` 500.
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - $ref: '#/components/schemas/PostDetailResponse'
+                  - $ref: '#/components/schemas/PostList'
+                  - $ref: '#/components/schemas/ApiMessage'
+  /api/v1/posts/deletePost/{id}:
+    delete:
+      operationId: deletePost
+      summary: Delete a post and its uploaded thumbnail
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: integer}
+      responses:
+        '200':
+          description: Deletion result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiMessage'
+  /api/v1/posts/addLike:
+    put:
+      operationId: addLike
+      summary: Add the caller's id to a post's like list
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LikeRequest'
+      responses:
+        '200':
+          description: Like result; already-liked uses body `status` "403", unknown post 404.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LikeResponse'
+  /api/v1/posts/removeLike:
+    put:
+      operationId: removeLike
+      summary: Remove the caller's id from a post's like list
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LikeRequest'
+      responses:
+        '200':
+          description: Like removal result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LikeResponse'
+  /api/v1/posts/getFilteredPosts:
+    get:
+      operationId: getFilteredPosts
+      summary: Search posts by keyword or college
+      description: |
+        `keyword` matches name or description case-insensitively, or an exact
+        technologiesUsed element equal to the upper-cased keyword. `collegeName`
+        returns the three most-liked posts of that college (exact, case-sensitive
+        college name). Neither parameter leaves the request unanswered in the
+        original implementation.
+      parameters:
+        - name: keyword
+          in: query
+          required: false
+          schema: {type: string}
+        - name: collegeName
+          in: query
+          required: false
+          schema: {type: string}
+      responses:
+        '200':
+          description: Matching posts.
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - $ref: '#/components/schemas/PostList'
+                  - $ref: '#/components/schemas/CollegePostList'
+                  - $ref: '#/components/schemas/ApiMessage'
+  /api/v1/posts/ContributionRequests/createRequest:
+    post:
+      operationId: createContributionRequest
+      summary: Ask to contribute to a post
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [requesterId, postId, status, interestDescription, wishesToWorkOn]
+              properties:
+                requesterId: {type: integer}
+                postId: {type: integer}
+                status: {type: string}
+                interestDescription: {type: string}
+                wishesToWorkOn: {type: string}
+      responses:
+        '200':
+          description: Created contribution request.
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - $ref: '#/components/schemas/ContributionRequestResponse'
+                  - $ref: '#/components/schemas/ApiMessage'
+  /api/v1/posts/ContributionRequests/updateStatus:
+    put:
+      operationId: updateContributionRequestStatus
+      summary: Accept or reject a contribution request; accepting adds the requester to the post chat room
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id, requesterId, postId, status]
+              properties:
+                id: {type: integer}
+                requesterId: {type: integer}
+                postId: {type: integer}
+                status: {type: string}
+      responses:
+        '200':
+          description: Update result; missing request uses body `status` 401.
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - $ref: '#/components/schemas/ContributionStatusResponse'
+                  - $ref: '#/components/schemas/ApiMessage'
+  /api/v1/posts/ContributionRequests/getRequests:
+    get:
+      operationId: getContributionRequests
+      summary: List contribution requests received on a user's posts
+      parameters:
+        - name: userId
+          in: query
+          required: true
+          schema: {type: integer}
+      responses:
+        '200':
+          description: Flat list of requests with requester and post names.
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - $ref: '#/components/schemas/ReceivedRequestList'
+                  - $ref: '#/components/schemas/ApiMessage'
+        '404':
+          description: No user with that id.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [message]
+                properties:
+                  message: {type: string}
+  /api/v1/posts/ContributionRequests/getMyRequests:
+    get:
+      operationId: getMyContributionRequests
+      summary: List the contribution requests a user made
+      parameters:
+        - name: userId
+          in: query
+          required: true
+          schema: {type: integer}
+      responses:
+        '200':
+          description: Requests made by the user (body `status` is 500 even on success).
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - $ref: '#/components/schemas/MyRequestList'
+                  - $ref: '#/components/schemas/ApiMessage'
+  /api/v1/posts/ContributionRequests/updateRating:
+    put:
+      operationId: updateContributionRequestRating
+      summary: Set the rating of a contribution request
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reqId, value]
+              properties:
+                reqId: {type: integer}
+                value: {type: integer}
+      responses:
+        '200':
+          description: Rating update result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiMessage'
+  /api/v1/{userId}/discuss/getChatRooms:
+    get:
+      operationId: getChatRooms
+      summary: List the chat rooms the user belongs to
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema: {type: integer}
+          description: Ignored by the implementation; the query parameter decides.
+        - name: userId
+          in: query
+          required: true
+          schema: {type: integer}
+      responses:
+        '200':
+          description: Chat rooms with post summary and the caller's membership.
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - $ref: '#/components/schemas/ChatRoomList'
+                  - $ref: '#/components/schemas/ApiMessage'
+  /api/v1/{userId}/discuss/sendMessage:
+    post:
+      operationId: sendMessage
+      summary: Append a message to a chat room
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema: {type: integer}
+          description: Ignored by the implementation.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [chatRoomId, senderId, content]
+              properties:
+                chatRoomId: {type: integer}
+                senderId: {type: integer}
+                content: {type: string}
+      responses:
+        '200':
+          description: Created message (message text carries the original typo "Sucess").
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - $ref: '#/components/schemas/MessageResponse'
+                  - $ref: '#/components/schemas/ApiMessage'
+  /api/v1/{userId}/discuss/getMessages/{id}:
+    get:
+      operationId: getMessages
+      summary: List the messages of a chat room
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema: {type: integer}
+          description: Ignored by the implementation.
+        - name: id
+          in: path
+          required: true
+          schema: {type: integer}
+      responses:
+        '200':
+          description: Messages with sender summary.
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - $ref: '#/components/schemas/MessageList'
+                  - $ref: '#/components/schemas/ApiMessage'
+components:
+  securitySchemes:
+    token:
+      type: apiKey
+      in: header
+      name: Authorization
+      description: Raw JWT exactly as returned by login (no Bearer prefix).
+  schemas:
+    ApiMessage:
+      type: object
+      required: [status, message]
+      properties:
+        status:
+          oneOf:
+            - type: integer
+            - type: string
+        message: {type: string}
+        error: {}
+        code: {}
+      additionalProperties: true
+    RegisterRequest:
+      type: object
+      required: [mobileNo, name, password, email, collegeName]
+      properties:
+        mobileNo: {type: string}
+        name: {type: string}
+        password: {type: string}
+        email: {type: string}
+        collegeName: {type: string}
+    RegisterSuccess:
+      type: object
+      required: [status, message]
+      properties:
+        status: {type: string, enum: ['200']}
+        message: {type: string}
+    LoginSuccess:
+      type: object
+      required: [status, message, token, userData]
+      properties:
+        status: {type: integer, enum: [200]}
+        message: {type: string}
+        token: {type: string}
+        userData:
+          type: object
+          required: [id, name, email, collegeName]
+          properties:
+            id: {type: integer}
+            name: {type: string}
+            email: {type: string}
+            collegeName: {type: string}
+    Post:
+      type: object
+      required: [id, name, description, userId, created_at, user]
+      properties:
+        id: {type: integer}
+        name: {type: string}
+        description: {type: string}
+        userId: {type: integer}
+        gitHubLink: {type: [string, 'null']}
+        deployedLink: {type: [string, 'null']}
+        likes:
+          type: [array, 'null']
+          items: {type: string}
+        demoVideoLink: {type: [string, 'null']}
+        thumbnailImgURL: {type: [string, 'null']}
+        technologiesUsed:
+          type: [array, 'null']
+          items: {type: string}
+        created_at: {type: string, format: date-time}
+        user: {type: string}
+        contributionRequests:
+          type: array
+          items: {type: object, additionalProperties: true}
+      additionalProperties: true
+    PostDetail:
+      allOf:
+        - $ref: '#/components/schemas/Post'
+        - type: object
+          required: [collegeName, contributionRequests]
+          properties:
+            collegeName: {type: string}
+            contributionRequests:
+              type: array
+              items:
+                allOf:
+                  - $ref: '#/components/schemas/ContributionRequest'
+                  - type: object
+                    required: [requester]
+                    properties:
+                      requester:
+                        type: object
+                        required: [name, collegeName]
+                        properties:
+                          name: {type: string}
+                          collegeName: {type: string}
+    CollegePost:
+      type: object
+      required: [id, name, description, created_at, user, collegeName, numLikes, likes]
+      properties:
+        id: {type: integer}
+        name: {type: string}
+        description: {type: string}
+        gitHubLink: {type: [string, 'null']}
+        deployedLink: {type: [string, 'null']}
+        demoVideoLink: {type: [string, 'null']}
+        thumbnailImgURL: {type: [string, 'null']}
+        technologiesUsed:
+          type: [array, 'null']
+          items: {type: string}
+        created_at: {type: string, format: date-time}
+        user: {type: string}
+        likes:
+          type: [array, 'null']
+          items: {type: string}
+        collegeName: {type: string}
+        numLikes: {type: integer}
+      additionalProperties: true
+    PostList:
+      allOf:
+        - $ref: '#/components/schemas/ApiMessage'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              type: array
+              items: {$ref: '#/components/schemas/Post'}
+    CollegePostList:
+      allOf:
+        - $ref: '#/components/schemas/ApiMessage'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              type: array
+              items: {$ref: '#/components/schemas/CollegePost'}
+    PostDetailResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiMessage'
+        - type: object
+          required: [data]
+          properties:
+            data: {$ref: '#/components/schemas/PostDetail'}
+    ContributionRequest:
+      type: object
+      required:
+        [id, requesterId, postId, status, interestDescription, rating, wishesToWorkOn, created_at, chatRoomId]
+      properties:
+        id: {type: integer}
+        requesterId: {type: integer}
+        postId: {type: integer}
+        status: {type: string}
+        interestDescription: {type: string}
+        rating: {type: integer}
+        wishesToWorkOn: {type: string}
+        created_at: {type: string, format: date-time}
+        chatRoomId: {type: [integer, 'null']}
+      additionalProperties: true
+    ContributionRequestResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiMessage'
+        - type: object
+          required: [data]
+          properties:
+            data: {type: object, additionalProperties: true}
+    ContributionStatusResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiMessage'
+        - type: object
+          required: [data, chatRoomUserStatus]
+          properties:
+            data: {type: object, additionalProperties: true}
+            chatRoomUserStatus: {type: integer}
+    ReceivedRequest:
+      allOf:
+        - $ref: '#/components/schemas/ContributionRequest'
+        - type: object
+          required: [requester, requesterName, collegeName, postName]
+          properties:
+            requester:
+              type: object
+              required: [name, collegeName, email]
+              properties:
+                name: {type: string}
+                collegeName: {type: string}
+                email: {type: string}
+            requesterName: {type: string}
+            collegeName: {type: string}
+            postName: {type: string}
+    ReceivedRequestList:
+      allOf:
+        - $ref: '#/components/schemas/ApiMessage'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              type: array
+              items: {type: object, additionalProperties: true}
+    MyRequest:
+      type: object
+      required: [id, status, interestDescription, wishesToWorkOn, created_at, post]
+      properties:
+        id: {type: integer}
+        status: {type: string}
+        interestDescription: {type: string}
+        wishesToWorkOn: {type: string}
+        created_at: {type: string, format: date-time}
+        post:
+          type: object
+          required: [id, name, description, user]
+          properties:
+            id: {type: integer}
+            name: {type: string}
+            description: {type: string}
+            user: {type: string}
+      additionalProperties: true
+    MyRequestList:
+      allOf:
+        - $ref: '#/components/schemas/ApiMessage'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              type: array
+              items: {type: object, additionalProperties: true}
+    LikeRequest:
+      type: object
+      required: [userID, id]
+      properties:
+        userID:
+          oneOf:
+            - type: integer
+            - type: string
+        id: {type: integer}
+    LikeResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiMessage'
+        - type: object
+          properties:
+            likesCount: {type: integer}
+    ChatRoomList:
+      allOf:
+        - $ref: '#/components/schemas/ApiMessage'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              type: array
+              items:
+                type: object
+                required: [id, postId, created_at, post, members]
+                properties:
+                  id: {type: integer}
+                  postId: {type: integer}
+                  created_at: {type: string, format: date-time}
+                  post:
+                    type: object
+                    required: [id, name, thumbnailImgURL]
+                    properties:
+                      id: {type: integer}
+                      name: {type: string}
+                      thumbnailImgURL: {type: [string, 'null']}
+                  members:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, userId, chatRoomId, joined_at, user]
+                      properties:
+                        id: {type: integer}
+                        userId: {type: integer}
+                        chatRoomId: {type: integer}
+                        joined_at: {type: string, format: date-time}
+                        user:
+                          type: object
+                          required: [id, name, collegeName]
+                          properties:
+                            id: {type: integer}
+                            name: {type: string}
+                            collegeName: {type: string}
+    MessageResponse:
+      allOf:
+        - $ref: '#/components/schemas/ApiMessage'
+        - type: object
+          required: [data]
+          properties:
+            data:
+              type: object
+              required: [id, chatRoomId, senderId, content, sent_at]
+              properties:
+                id: {type: integer}
+                chatRoomId: {type: integer}
+                senderId: {type: integer}
+                content: {type: string}
+                sent_at: {type: string, format: date-time}
+              additionalProperties: true
+    MessageList:
+      allOf:
+        - $ref: '#/components/schemas/ApiMessage'
+        - type: object
+          required: [messages]
+          properties:
+            messages:
+              type: array
+              items:
+                type: object
+                required: [id, chatRoomId, senderId, content, sent_at, sender]
+                properties:
+                  id: {type: integer}
+                  chatRoomId: {type: integer}
+                  senderId: {type: integer}
+                  content: {type: string}
+                  sent_at: {type: string, format: date-time}
+                  sender:
+                    type: object
+                    required: [id, name, collegeName]
+                    properties:
+                      id: {type: integer}
+                      name: {type: string}
+                      collegeName: {type: string}

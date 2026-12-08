@@ -1,29 +1,109 @@
-<h1 align="center" id="title">DevsConnect</h1>
+# DevsConnect
 
-<p id="description">A platform to share projects request others to contribute in their projects dicuss like and collaborate.</p>
+A community platform for developers to publish their projects, ask other people
+to contribute to them, and discuss the work in a chat room per project.
 
-<h2>🚀 Demo</h2>
+## Features
 
-[https://drive.google.com/file/d/1c1lLqgAG2XDWS93jIc19eur1rcHLltzB/view](https://drive.google.com/file/d/1c1lLqgAG2XDWS93jIc19eur1rcHLltzB/view)
+- Registration and login with bcrypt-hashed passwords and a 7-day HS256 JWT.
+- Project posts with description, GitHub/deployed/demo links, a comma-separated
+  technology list and an uploaded thumbnail.
+- Explore feed with keyword search (name, description, technology) and a
+  "most liked projects of my college" filter.
+- Likes and unlikes.
+- Contribution requests on a post: create, list received/sent requests, accept
+  or reject, and rate a contributor.
+- One chat room per post; accepting a request adds the requester to the room,
+  and room members can read and send messages.
+- Serves the bundled React single-page application and uploaded thumbnails from
+  the same process.
+- The JSON API is described by [api/openapi.yaml](api/openapi.yaml).
 
-<h2>🕸️ Live </h2>
+## Architecture
 
-https://production-devsconnnect.onrender.com/
+The backend is a Go 1.25 service:
 
+```
+cmd/server            configuration, database pool, migrations, HTTP server
+internal/api          HTTP handlers, routing, JWT auth, JSON compatibility
+internal/store        PostgreSQL access with explicit SQL (pgx/v5)
+internal/store/migrations/0001_init.sql
+```
 
-<h2> 🖼️ Screenshots </h2>
+- `net/http` and its method/pattern router serve the API; a small middleware
+  keeps Express' case-insensitive, trailing-slash-tolerant route matching.
+- PostgreSQL 16 is the only backing service. Schema migrations are embedded in
+  the binary and applied at startup inside a transaction guarded by a Postgres
+  advisory lock, so several instances can start at once. A database previously
+  managed by Prisma (`_prisma_migrations` and the `User` table present) is
+  detected and baselined instead of having DDL replayed.
+- Uploaded files are stored on the filesystem (`UPLOADS_DIR`, default
+  `/data/uploads` in the container) and served at `/`.
+- The React frontend in `frontend/` is built with Vite and served from
+  `FRONTEND_DIR` (default `/app/frontend/dist` in the container).
 
-![Screenshot 2024-06-04 135003](https://github.com/RohanM-12/DevsConnnect/assets/98544765/4ed8a9c1-8046-4ffc-bd6f-037f1cb616e0)
+## Configuration
 
-![Screenshot 2024-06-17 120834](https://github.com/RohanM-12/DevsConnnect/assets/98544765/02d1ba9c-de93-4dc6-b305-18a8b0b7c08b)
+| Variable | Required | Default | Purpose |
+|---|---|---|---|
+| `DATABASE_URL` | yes | – | PostgreSQL DSN, e.g. `postgresql://app:app@db:5432/devsconnect?sslmode=disable` |
+| `SECRET` | yes in practice | – | HMAC secret used to sign and verify login JWTs |
+| `PORT` | no | `5000` | HTTP listen port |
+| `UPLOADS_DIR` | no | `src/routes/uploads` | Directory for uploaded thumbnails |
+| `FRONTEND_DIR` | no | `frontend/dist` | Directory of the built single-page app |
 
-![Screenshot 2024-06-17 120941](https://github.com/RohanM-12/DevsConnnect/assets/98544765/f8f58b3a-ba2f-4785-b4fd-3e4257925088)
+A `.env` file in the working directory is loaded when present.
 
-![Screenshot 2024-06-17 121300](https://github.com/RohanM-12/DevsConnnect/assets/98544765/ac40bc7f-beff-4c02-9284-6df5e6a1402d)
+## Build, test and run
 
-![Screenshot 2024-06-17 123618](https://github.com/RohanM-12/DevsConnnect/assets/98544765/00cfc769-95d5-49a2-a034-eaa592895033)
+### With Docker (self-contained, includes PostgreSQL)
 
-![Screenshot 2024-06-17 123644](https://github.com/RohanM-12/DevsConnnect/assets/98544765/c79ef260-16e0-4afd-95ec-d70a5fbf3e08)
+```sh
+export POSTGRES_PASSWORD=$(openssl rand -hex 16)
+export SECRET=$(openssl rand -hex 32)
+docker compose up --build
+```
 
-![Screenshot 2024-06-17 123702](https://github.com/RohanM-12/DevsConnnect/assets/98544765/38d2bc8c-7ddc-42b7-9d3a-6cf06ca8be0e)
+The app is then at <http://localhost:5000>. The compose file starts `db`
+(PostgreSQL 16) and `app`, and persists the database and uploads in named
+volumes.
 
+### Docker image only
+
+```sh
+docker build -t devsconnect .
+docker run --rm -p 5000:5000 \
+  -e DATABASE_URL="postgresql://app:${POSTGRES_PASSWORD}@db:5432/devsconnect?sslmode=disable" \
+  -e SECRET="$(openssl rand -hex 32)" \
+  -v devsconnect-uploads:/data/uploads \
+  devsconnect
+```
+
+The runtime image is distroless and runs as a non-root user, so `DATABASE_URL`
+must point at a reachable PostgreSQL 16 instance (for example a container on the
+same Docker network, created with `POSTGRES_USER=app`,
+`POSTGRES_PASSWORD=$POSTGRES_PASSWORD`, `POSTGRES_DB=devsconnect`). Uploads are
+written to `/data/uploads`; mount a volume there to keep them.
+
+### From source
+
+```sh
+go build ./...
+go test ./...                       # unit tests only
+TEST_DATABASE_URL='postgresql://app:app@localhost:5432/devsconnect?sslmode=disable' go test ./...
+
+DATABASE_URL='postgresql://app:app@localhost:5432/devsconnect?sslmode=disable' \
+SECRET='dev-secret' PORT=5000 go run ./cmd/server
+```
+
+The integration tests create and use an isolated `devsconnect_test` schema in
+`TEST_DATABASE_URL`; they skip themselves when it is unset.
+
+### Frontend development
+
+```sh
+cd frontend
+npm ci
+npm run dev      # Vite dev server
+npm run build    # writes frontend/dist, served by the Go binary
+```
