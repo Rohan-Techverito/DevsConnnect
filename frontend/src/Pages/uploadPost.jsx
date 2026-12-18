@@ -78,10 +78,10 @@ const UploadPost = () => {
   return (
     <>
       <div className="mt-6">
-        <h1 className="text-center text-xl text-gray-900 font-bold font-mono">
+        <h1 className="text-center text-xl text-gray-900 dark:text-gray-100 font-bold font-mono">
           UPLOAD POST
         </h1>
-        <div className=" mt-4 w-screen border-t-2 border-gray-400"></div>
+        <div className=" mt-4 w-screen border-t-2 border-gray-400 dark:border-slate-600"></div>
 
         <Form
           layout="vertical"
@@ -91,14 +91,14 @@ const UploadPost = () => {
           onFinish={onFinish}
           // className="flex justify-center items-center "
         >
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 p-8 bg-white rounded-lg shadow-lg">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 p-8 bg-white dark:bg-slate-800 rounded-lg shadow-lg">
             <div>
               <div className="flex flex-col items-center mb-8">
                 <Upload
                   beforeUpload={(file) => handleImageUpload(file)}
                   showUploadList={false}
                   maxCount={1}
-                  className="drop-shadow-lg border-gray-100 "
+                  className="drop-shadow-lg border-gray-100 dark:border-slate-700 "
                 >
                   {previewImage ? (
                     <img
@@ -107,12 +107,12 @@ const UploadPost = () => {
                       className="w-64 h-64 object-cover rounded-lg mb-4"
                     />
                   ) : (
-                    <div className="w-64 h-64 flex items-center justify-center rounded-lg bg-gray-100 mb-4">
-                      <PlusOutlined className="text-3xl text-gray-400" />
+                    <div className="w-64 h-64 flex items-center justify-center rounded-lg bg-gray-100 dark:bg-slate-700 mb-4">
+                      <PlusOutlined className="text-3xl text-gray-400 dark:text-gray-300" />
                     </div>
                   )}
                 </Upload>
-                <p className="text-gray-500">Thumbnail Image</p>
+                <p className="text-gray-500 dark:text-gray-400">Thumbnail Image</p>
               </div>
               <Form.Item
                 label="Project Title"

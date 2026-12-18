@@ -68,7 +68,7 @@ const DetailPost = () => {
               <h2 className="text-2xl font-bold mb-4">
                 <>{postData?.name}</>
               </h2>
-              <p className="text-gray-600 mb-4">{postData?.description}</p>
+              <p className="text-gray-600 dark:text-gray-300 mb-4">{postData?.description}</p>
               <div className="flex items-center mb-4">
                 <span className="font-semibold mr-2">Uploaded By:</span>
                 <span>{postData?.user}</span>
@@ -140,8 +140,8 @@ const DetailPost = () => {
               </div>
             </div>
           </div>
-          <div className="p-5 border-2 m-5 rounded-lg shadow-lg">
-            <div className="drop-shadow-xl mb-5 text-lg font-semibold text-gray-700 flex justify-center items-center">
+          <div className="p-5 border-2 dark:border-slate-700 dark:bg-slate-800/40 m-5 rounded-lg shadow-lg">
+            <div className="drop-shadow-xl mb-5 text-lg font-semibold text-gray-700 dark:text-gray-200 flex justify-center items-center">
               <FaCodeMerge className="mx-4 text-green-300" size={25} />
               <span>CONTRIBUTORS OF {postData?.name?.toUpperCase()}</span>
             </div>
@@ -149,7 +149,7 @@ const DetailPost = () => {
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
               {postData.contributionRequests?.map((item, index) => (
                 <div
-                  className="bg-white rounded-lg shadow-md overflow-hidden"
+                  className="bg-white dark:bg-slate-800 rounded-lg shadow-md overflow-hidden"
                   key={index}
                 >
                   <div className="flex items-center p-4">
@@ -165,7 +165,7 @@ const DetailPost = () => {
                     </Avatar>
                     <div className="ml-3">
                       <p className="font-semibold">{item?.requester?.name}</p>
-                      <p className="text-gray-500 text-sm">
+                      <p className="text-gray-500 dark:text-gray-400 text-sm">
                         {dayjs(item?.created_at)?.format("DD-MM-YYYY")}
                       </p>
                     </div>
@@ -176,8 +176,8 @@ const DetailPost = () => {
                     <p className="font-semibold mt-2">College name:</p>
                     <p>{item?.requester?.collegeName}</p>
                   </div>
-                  <div className="p-4 border-t flex items-center justify-between">
-                    <span className="text-gray-500 text-sm">Rating:</span>
+                  <div className="p-4 border-t dark:border-slate-700 flex items-center justify-between">
+                    <span className="text-gray-500 dark:text-gray-400 text-sm">Rating:</span>
                     <Rate disabled value={item?.rating} />
                   </div>
                 </div>

@@ -5,6 +5,7 @@ import { Avatar, Badge, Card, Tag } from "antd";
 import { useNavigate } from "react-router-dom";
 import { FaHeart, FaRegHeart } from "react-icons/fa";
 import { useAuth } from "../contexts/authContext";
+import { useTheme } from "../contexts/themeContext";
 import { AiFillDelete } from "react-icons/ai";
 import axios from "axios";
 import RequestContribModal from "./RequestContribModal";
@@ -15,6 +16,7 @@ const PostCard = ({ post, isMyProfile, deletePost, hideBottom, edit }) => {
   const [liked, setLiked] = useState();
   const [likesCount, setLikesCount] = useState(post?.likes?.length);
   const [auth] = useAuth();
+  const { isDark } = useTheme();
   const [open, setOpen] = useState(false);
   const [ContributionRequestStatus, setContributionRequestStatus] = useState(
     (post?.contributionRequests && post?.contributionRequests?.length) || 0
@@ -50,7 +52,7 @@ const PostCard = ({ post, isMyProfile, deletePost, hideBottom, edit }) => {
   return (
     <div key={post?.id} className="mb-5 flex justify-center lg:ml-1 mx-2">
       <Card
-        className="shadow-xl hover:drop-shadow-2xl  "
+        className="shadow-xl hover:drop-shadow-2xl dark:shadow-slate-950/50  "
         style={{ width: 300 }}
         cover={
           <>
@@ -91,8 +93,8 @@ const PostCard = ({ post, isMyProfile, deletePost, hideBottom, edit }) => {
                     )}
                     <Badge
                       style={{
-                        backgroundColor: "#FFFFFF",
-                        color: "black",
+                        backgroundColor: isDark ? "#1e293b" : "#FFFFFF",
+                        color: isDark ? "#f8fafc" : "black",
                         userSelect: "none",
                       }}
                       count={likesCount}
@@ -132,16 +134,16 @@ const PostCard = ({ post, isMyProfile, deletePost, hideBottom, edit }) => {
                 <>
                   {edit ? (
                     <>
-                      <span className="flex justify-center items-center mt-0 text-gray-600">
+                      <span className="flex justify-center items-center mt-0 text-gray-600 dark:text-gray-300">
                         <FiEdit
                           onClick={handleEditPost}
                           size={23}
-                          className="text-gray-600"
+                          className="text-gray-600 dark:text-gray-300"
                         />
                       </span>
                     </>
                   ) : (
-                    <span className="flex justify-center items-center mt-0 text-gray-600">
+                    <span className="flex justify-center items-center mt-0 text-gray-600 dark:text-gray-300">
                       <BiDetail
                         onClick={() => navigate(`/detailsPost/${post?.id}`)}
                         key="ellipsis"
@@ -174,7 +176,7 @@ const PostCard = ({ post, isMyProfile, deletePost, hideBottom, edit }) => {
             <>
               <div>
                 <span
-                  className="hover:cursor-pointer hover:text-blue-300"
+                  className="hover:cursor-pointer hover:text-blue-300 dark:text-gray-100"
                   onClick={() => navigate(`/detailsPost/${post?.id}`)}
                 >
                   {post?.name?.length > 20
@@ -213,7 +215,7 @@ const PostCard = ({ post, isMyProfile, deletePost, hideBottom, edit }) => {
               color="gold"
               className="p-1 m-0.5 rounded-xl text-center mx-2 "
             >
-              <span className="text-gray-900 font-normal">
+              <span className="text-gray-900 dark:text-amber-100 font-normal">
                 {item?.toUpperCase()}
               </span>
             </Tag>

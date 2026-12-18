@@ -1,6 +1,8 @@
 import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
+import { Toaster } from "react-hot-toast";
 import Navbar from "./Components/navbar";
 import "./App.css";
+import { useTheme } from "./contexts/themeContext";
 
 import HomePage from "./Pages/homePage";
 import Login from "./Pages/login";
@@ -16,9 +18,11 @@ import ContributionRequests from "./Pages/ContributionRequests";
 import Discuss from "./Pages/Discuss";
 
 function App() {
+  const { isDark } = useTheme();
+
   return (
     <Router>
-      <div className="App">
+      <div className="App min-h-screen bg-white text-gray-900 transition-colors duration-300 dark:bg-slate-900 dark:text-gray-100">
         <Navbar />
         <div className="Content">
           <Routes>
@@ -49,6 +53,21 @@ function App() {
             <Route path="*" element={<PageNotFound />} />
           </Routes>
         </div>
+        <Toaster
+          toastOptions={{
+            style: isDark
+              ? {
+                  background: "#1e293b",
+                  color: "#f8fafc",
+                  border: "1px solid #334155",
+                }
+              : {
+                  background: "#ffffff",
+                  color: "#0f172a",
+                  border: "1px solid #e2e8f0",
+                },
+          }}
+        />
       </div>
     </Router>
   );

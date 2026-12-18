@@ -51,6 +51,7 @@ const UserProfile = () => {
   };
   useEffect(() => {
     fetchData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [auth?.user]);
 
   return (
@@ -61,11 +62,11 @@ const UserProfile = () => {
       <div className="mt-5 p-5">
         <div className="grid lg:grid-cols-2 md:grid-cols-1 sm:grid-cols-1">
           <div className="col-span-1 p-5 shadow-lg ">
-            <div className="text-center font-semibold text-gray-500 text-md mb-4 flex justify-center items-center">
+            <div className="text-center font-semibold text-gray-500 dark:text-gray-400 text-md mb-4 flex justify-center items-center">
               <ImProfile size={26} className="text-blue-400 mx-2" />
               <div>UPDATE PROFILE DETAILS</div>
             </div>
-            <div className="p-5 shadow-lg border-gray-200 border-2  rounded-lg">
+            <div className="p-5 shadow-lg border-gray-200 dark:border-slate-700 dark:bg-slate-800 border-2  rounded-lg">
               <Form
                 layout="vertical"
                 className="font-semibold"
@@ -104,11 +105,11 @@ const UserProfile = () => {
             </div>
           </div>
           <div className="col-span-1 p-5 shadow-lg">
-            <div className="text-center font-semibold text-gray-500 text-md mb-4 flex justify-center items-center ">
+            <div className="text-center font-semibold text-gray-500 dark:text-gray-400 text-md mb-4 flex justify-center items-center ">
               <IoGitPullRequestSharp size={26} className="text-blue-400 mx-2" />
               <div> MY REQUESTS TO CONTRIBUTE</div>
             </div>
-            <div className="p-5 drop-shadow-xl shadow-lg border-gray-200 border-2  rounded-lg">
+            <div className="p-5 drop-shadow-xl shadow-lg border-gray-200 dark:border-slate-700 dark:bg-slate-800 border-2  rounded-lg">
               {requests?.length > 0 ? (
                 <>
                   <List
@@ -133,7 +134,7 @@ const UserProfile = () => {
                                   ?.toUpperCase()}
                               </Avatar>
                               <div className=" flex justify-center mt-2 ">
-                                <span className="text-blue-500 font-semibold  ">
+                                <span className="text-blue-500 dark:text-blue-400 font-semibold  ">
                                   {item?.post?.user?.split(" ")[0]}
                                 </span>
                               </div>
@@ -197,7 +198,7 @@ const UserProfile = () => {
               ) : loading ? (
                 <LoadingCard />
               ) : (
-                <div className="text-center text-gray-500 text-md font-semibold">
+                <div className="text-center text-gray-500 dark:text-gray-400 text-md font-semibold">
                   NO REQUESTS
                 </div>
               )}

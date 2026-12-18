@@ -34,6 +34,7 @@ const ContributionRequests = () => {
   };
   useEffect(() => {
     fetchData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleStatusChange = async (status, item) => {
@@ -85,13 +86,13 @@ const ContributionRequests = () => {
       <div>
         <AdminMenu selectedTab={selectedTab} setSelectedTab={setSelectedTab} />
       </div>
-      <div className="flex justify-center items-center text-center pb-5 p-10 text-xl font-semibold text-gray-500">
+      <div className="flex justify-center items-center text-center pb-5 p-10 text-xl font-semibold text-gray-500 dark:text-gray-400">
         <FaClipboardList className="mx-2 text-blue-400" size={26} />
         <span>CONTRIBUTION REQUESTS ON YOUR POSTS </span>
       </div>
       <div className="flex justify-center">
         <div className="p-5 drop-shadow-2xl w-2/3">
-          <div className="p-10 drop-shadow-xl shadow-lg border-gray-200 border-2 rounded-lg">
+          <div className="p-10 drop-shadow-xl shadow-lg border-gray-200 dark:border-slate-700 dark:bg-slate-800 border-2 rounded-lg">
             {requests?.length > 0 ? (
               <List
                 itemLayout="horizontal"
@@ -137,9 +138,9 @@ const ContributionRequests = () => {
                         </Link>
                       }
                       description={
-                        <span className="text-black">
+                        <span className="text-black dark:text-gray-200">
                           <p>
-                            <span className="font-semibold text-gray-900 ">
+                            <span className="font-semibold text-gray-900 dark:text-gray-100 ">
                               {"Requester's"} Interest :
                             </span>
 
@@ -189,25 +190,25 @@ const ContributionRequests = () => {
                             )}
                           </p>
                           <p>
-                            <span className="font-semibold text-gray-900 mr-2 ">
+                            <span className="font-semibold text-gray-900 dark:text-gray-100 mr-2 ">
                               {"Requester's"} Full Name :
                             </span>
                             {item?.requester?.name}
                           </p>
                           <p>
-                            <span className="font-semibold text-gray-900 mr-2 ">
+                            <span className="font-semibold text-gray-900 dark:text-gray-100 mr-2 ">
                               College Name :
                             </span>
                             {item?.collegeName}
                           </p>
                           <p>
-                            <span className="font-semibold text-gray-900">
+                            <span className="font-semibold text-gray-900 dark:text-gray-100">
                               Wishes to work on :
                             </span>
                             {item?.wishesToWorkOn}
                           </p>
                           <p>
-                            <span className="font-semibold text-gray-900">
+                            <span className="font-semibold text-gray-900 dark:text-gray-100">
                               Contact me here {" : "}
                             </span>
                             {item?.requester?.email}
@@ -219,7 +220,7 @@ const ContributionRequests = () => {
                 )}
               />
             ) : (
-              <p className="text-center text-gray-500 font-semibold text-md">
+              <p className="text-center text-gray-500 dark:text-gray-400 font-semibold text-md">
                 NO REQUESTS
               </p>
             )}

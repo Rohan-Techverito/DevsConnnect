@@ -1,3 +1,59 @@
+html {
+  color-scheme: light;
+}
+
+html.dark {
+  color-scheme: dark;
+}
+
 body {
   background-color: rgb(255, 255, 255);
+  color: #111827;
+  transition: background-color 0.3s ease, color 0.3s ease;
+}
+
+html.dark body {
+  background-color: #0f172a;
+  color: #f1f5f9;
+}
+
+/* Modal.confirm is rendered through the static API and does not consume
+   ConfigProvider context, so its theme is handled through this root class. */
+.devsconnect-confirm .ant-modal-content {
+  background-color: #ffffff;
+  color: #111827;
+}
+
+.devsconnect-confirm .ant-modal-confirm-title {
+  color: #111827;
+}
+
+.devsconnect-confirm .ant-modal-confirm-content {
+  color: #374151;
+}
+
+.dark .devsconnect-confirm .ant-modal-content {
+  background-color: #1e293b;
+  color: #f1f5f9;
+  border: 1px solid #334155;
+}
+
+.dark .devsconnect-confirm .ant-modal-confirm-title {
+  color: #f1f5f9;
+}
+
+.dark .devsconnect-confirm .ant-modal-confirm-content {
+  color: #cbd5e1;
+}
+
+.dark .devsconnect-confirm .ant-modal-confirm-btns .ant-btn-default {
+  background-color: #334155;
+  border-color: #475569;
+  color: #f1f5f9;
+}
+
+.dark .devsconnect-confirm .ant-modal-confirm-btns .ant-btn-default:hover {
+  background-color: #475569;
+  border-color: #64748b;
+  color: #ffffff;
 }

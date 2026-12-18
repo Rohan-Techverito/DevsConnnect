@@ -68,13 +68,14 @@ const Discuss = () => {
 
   useEffect(() => {
     fetchChatListData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   return (
     <>
       <div>
         <div className="grid grid-cols-1 m-1 lg:grid-cols-3 md:grid-cols-3  ">
-          <div className="rounded-lg border-2 mx-2 col-span-1 drop-shadow-md shadow-md ">
-            <div className=" p-2 m-3 font-bold text-gray-600 flex justify-center items-center">
+          <div className="rounded-lg border-2 dark:border-slate-700 dark:bg-slate-800/50 mx-2 col-span-1 drop-shadow-md shadow-md ">
+            <div className=" p-2 m-3 font-bold text-gray-600 dark:text-gray-300 flex justify-center items-center">
               <span>
                 <IoMdChatbubbles size={24} className="mx-3" />
               </span>
@@ -95,7 +96,7 @@ const Discuss = () => {
                       chatName: item?.post?.name,
                     });
                   }}
-                  className="border-2 border-gray-400 rounded-lg mx-5 bg-gray-50 hover:bg-blue-100 mb-2 hover:cursor-pointer"
+                  className="border-2 border-gray-400 dark:border-slate-600 rounded-lg mx-5 bg-gray-50 dark:bg-slate-800 hover:bg-blue-100 dark:hover:bg-slate-700 mb-2 hover:cursor-pointer"
                 >
                   <List.Item className="mx-2 ">
                     <List.Item.Meta
@@ -122,8 +123,8 @@ const Discuss = () => {
               )}
             />
           </div>
-          <div className=" rounded-lg border-2 mx-2 col-span-2 shadow-md m-3">
-            <div className=" p-2 m-3 font-bold text-gray-600 flex justify-center items-center">
+          <div className=" rounded-lg border-2 dark:border-slate-700 dark:bg-slate-800/50 mx-2 col-span-2 shadow-md m-3">
+            <div className=" p-2 m-3 font-bold text-gray-600 dark:text-gray-300 flex justify-center items-center">
               <span>
                 <BsFillChatSquareTextFill size={24} className="mx-3" />
               </span>
@@ -134,32 +135,32 @@ const Discuss = () => {
               {messages?.map((msg) => (
                 <Timeline.Item key={msg.id} color="indigo">
                   <div>
-                    <div className="border-2 rounded-xl p-2 mx-5 bg-yellow-50 font-semibold ">
+                    <div className="border-2 dark:border-slate-600 rounded-xl p-2 mx-5 bg-yellow-50 dark:bg-slate-700 font-semibold ">
                       <div className="grid grid-cols-5">
                         <span
                           style={{ fontSize: "10px" }}
-                          className="m-1  bg-rose-50 p-1  w-max border-orange-300 border-2 rounded-full hover:z-0"
+                          className="m-1  bg-rose-50 dark:bg-rose-950/50 dark:text-rose-200 p-1  w-max border-orange-300 dark:border-rose-700 border-2 rounded-full hover:z-0"
                         >
                           {dayjs(msg?.sent_at).format("DD-MMM-YYYY")}
                         </span>
                         <span
                           style={{ fontSize: "10px" }}
-                          className="m-1 bg-lime-50 p-1 border-lime-300 border-2 rounded-full w-max flex items-center  space-x-1 hover:z-0"
+                          className="m-1 bg-lime-50 dark:bg-lime-950/50 dark:text-lime-200 p-1 border-lime-300 dark:border-lime-700 border-2 rounded-full w-max flex items-center  space-x-1 hover:z-0"
                         >
                           <FaUserCircle size={15} />
                           <span>{msg?.sender?.name?.split(" ")[0]}</span>
                         </span>
                         <span
                           style={{ fontSize: "10px" }}
-                          className="m-1 ml-0 bg-orange-100 p-1 border-orange-300 border-2 rounded-full w-max flex items-center  hover:z-0"
+                          className="m-1 ml-0 bg-orange-100 dark:bg-orange-950/50 dark:text-orange-200 p-1 border-orange-300 dark:border-orange-700 border-2 rounded-full w-max flex items-center  hover:z-0"
                         >
                           <FaUniversity size={15} />
                           {msg?.sender?.collegeName}
                         </span>
                       </div>
-                      <hr />
+                      <hr className="dark:border-slate-500" />
                       {/* <div className="border-t-2 border-gray-300 m-1"></div> */}
-                      <div className="font-normal ">{msg?.content}</div>
+                      <div className="font-normal dark:text-gray-200 ">{msg?.content}</div>
                     </div>
                   </div>
                 </Timeline.Item>
@@ -170,13 +171,13 @@ const Discuss = () => {
               {selectedChatRoom?.id ? (
                 <Input
                   placeholder="Message"
-                  className=" lg:w-3/4 border-2 border-gray-400"
+                  className=" lg:w-3/4 border-2 border-gray-400 dark:border-slate-600"
                   size="large"
                   onChange={(e) => setMessageInput(e.target.value)}
                   value={messageInput}
                   suffix={
                     <RiSendPlane2Fill
-                      className="text-blue-500 mx-2 rounded-full border-2 border-gray-400 p-2 hover:cursor-pointer hover:animate-pulse"
+                      className="text-blue-500 mx-2 rounded-full border-2 border-gray-400 dark:border-slate-500 p-2 hover:cursor-pointer hover:animate-pulse"
                       size={38}
                       onClick={() => {
                         // console.log(messageInput);

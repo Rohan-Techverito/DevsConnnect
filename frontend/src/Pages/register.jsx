@@ -24,13 +24,13 @@ const Register = () => {
   return (
     <>
       <div className=" flex justify-center items-center h-screen">
-        <div className=" bg-white rounded-2xl h-auto w-96 shadow-2xl border-2 border-gray-300">
-          <h1 className="text-indigo-600 text-center font-bold text-xl font-mono my-4 ">
+        <div className=" bg-white dark:bg-slate-800 rounded-2xl h-auto w-96 shadow-2xl border-2 border-gray-300 dark:border-slate-700">
+          <h1 className="text-indigo-600 dark:text-indigo-400 text-center font-bold text-xl font-mono my-4 ">
             <span className="flex justify-center">
               <FaUser fontSize={22} className="mx-2" /> REGISTER
             </span>
           </h1>
-          <div className=" border-t-4 border-gray-200 my-2"></div>
+          <div className=" border-t-4 border-gray-200 dark:border-slate-700 my-2"></div>
           <div className="p-5">
             <Form onFinish={onFinish}>
               <Form.Item
@@ -92,7 +92,7 @@ const Register = () => {
               </div>
             </Form>
             <Link to={"/login"}>
-              <p className="text-blue-400 text-sm text-center my-3 hover:text-blue-800">
+              <p className="text-blue-400 dark:text-blue-300 text-sm text-center my-3 hover:text-blue-800 dark:hover:text-blue-200">
                 Already registered? Login
               </p>
             </Link>

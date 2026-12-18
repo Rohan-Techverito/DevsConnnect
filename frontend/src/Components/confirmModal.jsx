@@ -8,6 +8,7 @@ export default function showDeleteConfirm() {
       okText: "Yes",
       okType: "danger",
       cancelText: "No",
+      rootClassName: "devsconnect-confirm",
       onOk() {
         resolve(true);
       },

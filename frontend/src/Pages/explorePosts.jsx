@@ -28,6 +28,7 @@ const ExplorePosts = () => {
 
   useEffect(() => {
     fetchData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleSearch = async (value) => {
@@ -54,12 +55,12 @@ const ExplorePosts = () => {
   return (
     <>
       <div>
-        <h1 className="text-center text-xl font-semibold font-sans text-black drop-shadow-2xl">
+        <h1 className="text-center text-xl font-semibold font-sans text-black dark:text-gray-100 drop-shadow-2xl">
           <span className="">All Posts </span>
         </h1>
       </div>
       <div>
-        <div className="border-t-2 my-5"></div>
+        <div className="border-t-2 dark:border-slate-700 my-5"></div>
         <div className="flex justify-start">
           <div className="w-80 mx-10">
             <Input

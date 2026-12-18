@@ -16,6 +16,7 @@ const Spinner = ({ Size, Timer }) => {
       count === 0 && !auth?.user && navigate("/login");
       return () => clearInterval(interval);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [count, navigate]);
 
   return (
