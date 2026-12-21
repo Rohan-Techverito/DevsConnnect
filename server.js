@@ -1,33 +1,9 @@
-import express from "express";
 import "dotenv/config";
 import chalk from "chalk";
-import cors from "cors";
-import serveStatic from "serve-static";
-import path, { dirname } from "path";
-import { fileURLToPath } from "url";
-const app = express();
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const PORT = process.env.PORT || 5000;
-
-const corsOptions = {
-  origin: "*", // Allow requests from all origins
-  methods: "GET,HEAD,PUT,PATCH,POST,DELETE", // Allow all HTTP methods
-  allowedHeaders: "Content-Type,Authorization", // Allow these headers
-  credentials: true, // Allow sending cookies across origins
-};
-
-// middleware
-app.use(cors(corsOptions));
-app.use(express.json());
-app.use(express.urlencoded({ extended: false }));
-app.use(express.static("uploads"));
-app.use(serveStatic(path.join(__dirname, "./src/routes", "uploads")));
-app.use(express.static(path.join(__dirname, "/frontend/dist")));
-// app.use(express.static(path.join(__dirname, "../frontend/dist")));
-import appRoute from "./src/routes/index.js";
+import app from "./src/app.js";
 import prisma from "./src/db/db.config.js";
-app.use(appRoute);
+
+const PORT = process.env.PORT || 5000;
 
 app.listen(PORT, () =>
   console.log(chalk.bgBlue(`server running on port ${PORT}`))

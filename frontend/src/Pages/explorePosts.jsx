@@ -3,23 +3,32 @@ import React, { useEffect, useRef, useState } from "react";
 import PostCard from "../Components/PostCard";
 import Spinner from "../Components/Spinner";
 import { useAuth } from "../contexts/authContext";
-import { Empty, Input } from "antd";
+import { Empty, Input, Pagination } from "antd";
 import { FaSearch } from "react-icons/fa";
+
+const PAGE_LIMIT = 10;
 
 const ExplorePosts = () => {
   const [posts, setPosts] = useState([]);
-  const [ContributionRequestStatus, setContributionRequestStatus] = useState();
   const [auth] = useAuth();
   const [loading, setLoading] = useState(false);
+  const [page, setPage] = useState(1);
+  const [keyword, setKeyword] = useState("");
+  const [pagination, setPagination] = useState(null);
   const debounceTimeout = useRef(null);
-  async function fetchData() {
+
+  async function fetchData(targetPage = page) {
     try {
-      const { data } = await axios.get("/api/v1/posts/getPosts", {
-        params: { currentUserId: auth?.user?.id },
-      });
+      const params = { page: targetPage, limit: PAGE_LIMIT };
+      if (auth?.user?.id !== undefined && auth?.user?.id !== null) {
+        params.currentUserId = auth.user.id;
+      }
+      const { data } = await axios.get("/api/v1/posts/getPosts", { params });
 
       if (data?.status === 200) {
-        setPosts(data?.data);
+        setPosts(data?.data || []);
+        setPagination(data?.pagination || null);
+        setPage(data?.pagination?.page ?? targetPage);
       }
     } catch (error) {
       console.error("Error fetching posts:", error);
@@ -27,28 +36,49 @@ const ExplorePosts = () => {
   }
 
   useEffect(() => {
-    fetchData();
+    fetchData(1);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const handleSearch = async (value) => {
+  const handleSearch = async (value, targetPage = 1) => {
+    setKeyword(value);
+    const trimmedValue = value?.trim();
+    if (!trimmedValue) {
+      await fetchData(1);
+      return;
+    }
     try {
       setLoading(true);
       const { data } = await axios.get("/api/v1/posts/getFilteredPosts", {
-        params: { keyword: value },
+        params: { keyword: trimmedValue, page: targetPage, limit: PAGE_LIMIT },
       });
-      setPosts(data?.data);
-      setLoading(false);
+      if (data?.status === 200) {
+        setPosts(data?.data || []);
+        setPagination(data?.pagination || null);
+        setPage(data?.pagination?.page ?? targetPage);
+      }
     } catch (error) {
       console.log(error);
+    } finally {
+      setLoading(false);
     }
   };
+
   const handleSearchDebounced = (value) => {
     if (debounceTimeout.current) {
       clearTimeout(debounceTimeout.current);
     }
     debounceTimeout.current = setTimeout(() => {
-      handleSearch(value);
+      handleSearch(value, 1);
     }, 500);
+  };
+
+  const handlePageChange = (nextPage) => {
+    if (keyword?.trim()) {
+      handleSearch(keyword, nextPage);
+    } else {
+      fetchData(nextPage);
+    }
   };
 
   return (
@@ -85,6 +115,17 @@ const ExplorePosts = () => {
             <Empty description={"No Results Found"} />
           </div>
         </>
+      )}
+      {pagination?.totalPages > 1 && (
+        <div className="flex justify-center mt-6">
+          <Pagination
+            current={pagination.page}
+            pageSize={pagination.limit}
+            total={pagination.total}
+            onChange={handlePageChange}
+            showSizeChanger={false}
+          />
+        </div>
       )}
       {loading && (
         <div className="flex justify-center items-center h-screen">

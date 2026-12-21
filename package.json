@@ -6,6 +6,8 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js ",
+    "test": "node --test",
+    "test:coverage": "node --test --experimental-test-coverage",
     "server": "nodemon server.js --host 0.0.0.0",
     "client": "npm run dev --prefix ./frontend",
     "dev": " concurrently \" npm run server\" \"npm run client \"",

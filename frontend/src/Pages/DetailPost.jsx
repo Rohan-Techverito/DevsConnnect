@@ -13,6 +13,7 @@ import dayjs from "dayjs";
 const DetailPost = () => {
   const { id } = useParams();
   const [postData, setPostData] = useState(null);
+  const [notFound, setNotFound] = useState(false);
   const [ContributionRequestStatus, setContributionRequestStatus] = useState(1);
   const [open, setOpen] = useState(false);
 
@@ -36,13 +37,19 @@ const DetailPost = () => {
           //  params: { currentUserId: auth?.user?.id },
         });
         if (data?.status === 200) {
+          setNotFound(false);
           setPostData(data?.data);
           setContributionRequestStatus(
-            data.data[0].contributionRequests?.length
+            data?.data?.contributionRequests?.length ?? 0
           );
         }
       } catch (error) {
-        console.log(error);
+        if (error?.response?.status === 404) {
+          setNotFound(true);
+          setPostData(null);
+        } else {
+          console.log(error);
+        }
       }
     }
     fetchData();
@@ -50,7 +57,18 @@ const DetailPost = () => {
 
   return (
     <div className="container mx-auto mt-8">
-      {postData ? (
+      {notFound ? (
+        <div className="flex flex-col justify-center items-center h-screen gap-4">
+          <h2 className="text-2xl font-bold text-gray-800">Post Not Found</h2>
+          <p className="text-gray-500">
+            The post you are looking for does not exist or may have been
+            removed.
+          </p>
+          <Link to="/" className="text-blue-500 hover:underline">
+            Back to Home
+          </Link>
+        </div>
+      ) : postData ? (
         <>
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
             <div className="flex justify-center">

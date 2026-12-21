@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import AdminMenu from "../Components/AdminMenu";
-import { Avatar, List, Radio, Rate } from "antd";
+import { Avatar, List, Pagination, Radio, Rate } from "antd";
 import { useAuth } from "../contexts/authContext";
 import axios from "axios";
 import dayjs from "dayjs";
@@ -10,30 +10,43 @@ import { IoMdCloseCircleOutline } from "react-icons/io";
 import { Link } from "react-router-dom";
 import LoadingCard from "../Components/loadingCard";
 import { FaClipboardList } from "react-icons/fa6";
+
+const PAGE_LIMIT = 10;
+
 const ContributionRequests = () => {
   const [auth] = useAuth();
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState(null);
   const [selectedTab, setSelectedTab] = useState({
     current: "contributionRequests",
   });
-  const fetchData = async () => {
+  const fetchData = async (targetPage = page) => {
     try {
       setLoading(true);
       const { data } = await axios.get(
         "/api/v1/posts/contributionRequests/getRequests",
-        { params: { userId: auth?.user?.id } }
+        {
+          params: {
+            userId: auth?.user?.id,
+            page: targetPage,
+            limit: PAGE_LIMIT,
+          },
+        }
       );
-      if (data) {
-        setLoading(false);
-      }
-      setRequests(data?.data);
+      setRequests(data?.data || []);
+      setPagination(data?.pagination || null);
+      setPage(data?.pagination?.page ?? targetPage);
     } catch (error) {
       console.log(error.message);
+    } finally {
+      setLoading(false);
     }
   };
   useEffect(() => {
-    fetchData();
+    fetchData(1);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleStatusChange = async (status, item) => {
@@ -49,7 +62,7 @@ const ContributionRequests = () => {
       );
       if (result?.data?.status == 200) {
         toast.success("Status updated ... ");
-        fetchData();
+        fetchData(page);
       }
 
       if (result?.data?.chatRoomUserStatus == 200) {
@@ -224,6 +237,17 @@ const ContributionRequests = () => {
               </p>
             )}
             {loading && <LoadingCard />}
+            {pagination?.totalPages > 1 && (
+              <div className="flex justify-center mt-4">
+                <Pagination
+                  current={pagination.page}
+                  pageSize={pagination.limit}
+                  total={pagination.total}
+                  onChange={(nextPage) => fetchData(nextPage)}
+                  showSizeChanger={false}
+                />
+              </div>
+            )}
           </div>
         </div>
       </div>
