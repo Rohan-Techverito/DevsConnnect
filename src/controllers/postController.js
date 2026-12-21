@@ -1,10 +1,46 @@
-import prisma from "../db/db.config.js";
+import { getPrisma } from "../db/db.config.js";
 import fs from "fs";
 import path, { dirname } from "path";
 import { fileURLToPath } from "url";
+import { buildPaginationMeta, parsePagination } from "../utils/pagination.js";
+import {
+  parsePositiveInt,
+  sendBadRequest,
+  sendNotFound,
+  sendServerError,
+} from "../utils/httpResponses.js";
+
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+
+const normalizeTechnologies = (value) => {
+  if (Array.isArray(value)) {
+    return value.map((tech) => String(tech).trim()).filter(Boolean);
+  }
+  if (typeof value === "string") {
+    return value
+      .split(",")
+      .map((tech) => tech.trim())
+      .filter(Boolean);
+  }
+  return [];
+};
+
+const removeUploadedFile = async (file) => {
+  if (!file?.path) {
+    return;
+  }
+  try {
+    await fs.promises.unlink(file.path);
+  } catch (error) {
+    if (error.code !== "ENOENT") {
+      console.error("Failed to remove uploaded file:", error.message);
+    }
+  }
+};
+
 export const createPost = async (req, res) => {
+  const uploadedFile = req.file;
   try {
     const {
       Title,
@@ -14,144 +50,189 @@ export const createPost = async (req, res) => {
       demoVideoLink,
       technologiesUsed,
       userId,
-    } = req.body;
+    } = req.body || {};
 
-    const uploadedFile = req.file;
+    if (!uploadedFile || !uploadedFile.filename) {
+      return sendBadRequest(res, "Thumbnail image is required");
+    }
+
+    const missingFields = [];
+    if (!Title || !String(Title).trim()) missingFields.push("Title");
+    if (!Description || !String(Description).trim()) {
+      missingFields.push("Description");
+    }
+    if (!technologiesUsed) missingFields.push("technologiesUsed");
+    if (!userId) missingFields.push("userId");
+
+    const parsedUserId = parsePositiveInt(userId);
+    if (userId && parsedUserId === null) {
+      missingFields.push("userId");
+    }
+
+    if (missingFields.length > 0) {
+      await removeUploadedFile(uploadedFile);
+      return sendBadRequest(
+        res,
+        `Missing or invalid required fields: ${missingFields.join(", ")}`,
+        missingFields
+      );
+    }
+
+    const technologies = normalizeTechnologies(technologiesUsed);
+    if (technologies.length === 0) {
+      await removeUploadedFile(uploadedFile);
+      return sendBadRequest(
+        res,
+        "Missing or invalid required fields: technologiesUsed",
+        ["technologiesUsed"]
+      );
+    }
+
+    const prisma = getPrisma(req);
     const thumbnailImgURL = `/${uploadedFile.filename}`;
     const uploadResult = await prisma.posts.create({
       data: {
-        name: Title,
-        description: Description,
+        name: String(Title).trim(),
+        description: String(Description).trim(),
         gitHubLink: gitHubLink,
         deployedLink: deployedLink,
         demoVideoLink: demoVideoLink,
-        technologiesUsed: [...technologiesUsed.split(",")],
+        technologiesUsed: technologies,
         thumbnailImgURL: thumbnailImgURL,
-        userId: parseInt(userId),
+        userId: parsedUserId,
       },
     });
-    // if (uploadResult) {
     await prisma.chatRoom.create({ data: { postId: uploadResult?.id } });
-    // }
-    return res.json({ status: 200, message: "Post uploaded successfully" });
-  } catch (error) {
-    return res.json({
-      status: 500,
-      message: "Error while uploading post ",
-      error: error.message,
+    return res.status(200).json({
+      status: 200,
+      message: "Post uploaded successfully",
     });
+  } catch (error) {
+    await removeUploadedFile(uploadedFile);
+    return sendServerError(res, "Error while uploading post", error);
   }
 };
 
 export const getAllPosts = async (req, res) => {
   try {
-    // console.log(req.query);
-    // if (req?.query?.collage) {
-    //   const postsData = await prisma.posts.findMany({
-    //     where: {
-    //       collage: req.query.userId,
-    //     },
-    //     orderBy: {
-    //       created_at: "asc",
-    //     },
-    //     include: {
-    //       user: {
-    //         select: {
-    //           name: true,
-    //         },
-    //       },
-    //     },
-    //   });
-    //   return res.json({
-    //     status: 200,
-    //     message: "success",
-    //     data: postsData,
-    //   });
-    // }
+    const pagination = parsePagination(req.query);
+    if (pagination.error) {
+      return sendBadRequest(res, pagination.error);
+    }
+    const { page, limit, skip } = pagination;
+    const prisma = getPrisma(req);
 
-    if (req?.query?.userId) {
-      const postsData = await prisma.posts.findMany({
-        where: {
-          userId: parseInt(req.query.userId),
-        },
-        orderBy: {
-          created_at: "asc",
-        },
-        include: {
-          user: {
-            select: {
-              name: true,
+    if (req?.query?.userId !== undefined && req?.query?.userId !== "") {
+      const parsedUserId = parsePositiveInt(req.query.userId);
+      if (parsedUserId === null) {
+        return sendBadRequest(res, "Invalid userId: userId must be a positive integer");
+      }
+      const where = { userId: parsedUserId };
+      const [total, postsData] = await Promise.all([
+        prisma.posts.count({ where }),
+        prisma.posts.findMany({
+          where,
+          orderBy: {
+            created_at: "asc",
+          },
+          include: {
+            user: {
+              select: {
+                name: true,
+              },
             },
           },
-        },
-      });
+          skip,
+          take: limit,
+        }),
+      ]);
       const moddifiedPostData = postsData?.map((post) => ({
         ...post,
-        user: post.user.name,
+        user: post.user?.name ?? post.user,
       }));
-      return res.json({
+      return res.status(200).json({
         status: 200,
         message: "success",
         data: moddifiedPostData,
+        pagination: buildPaginationMeta(total, page, limit),
       });
     }
 
     const { currentUserId } = req.query;
-    if (currentUserId) {
-      const postsData = await prisma.posts.findMany({
-        orderBy: { created_at: "asc" },
-        include: {
-          user: { select: { name: true } },
-          contributionRequests: {
-            where: { requesterId: parseInt(currentUserId) },
-            select: { status: true },
+    if (currentUserId !== undefined && currentUserId !== "") {
+      const parsedCurrentUserId = parsePositiveInt(currentUserId);
+      if (parsedCurrentUserId === null) {
+        return sendBadRequest(
+          res,
+          "Invalid currentUserId: currentUserId must be a positive integer"
+        );
+      }
+      const [total, postsData] = await Promise.all([
+        prisma.posts.count(),
+        prisma.posts.findMany({
+          orderBy: { created_at: "asc" },
+          include: {
+            user: { select: { name: true } },
+            contributionRequests: {
+              where: { requesterId: parsedCurrentUserId },
+              select: { status: true },
+            },
           },
-        },
-      });
+          skip,
+          take: limit,
+        }),
+      ]);
 
       const moddifiedPostData = postsData?.map((post) => ({
         ...post,
-        user: post.user.name,
+        user: post.user?.name ?? post.user,
       }));
 
-      return res.json({
+      return res.status(200).json({
         status: 200,
         message: "success",
         data: moddifiedPostData,
+        pagination: buildPaginationMeta(total, page, limit),
       });
     }
-    // console.log("currentUserId", currentUserId);
-    const postsData = await prisma.posts.findMany({
-      orderBy: { created_at: "asc" },
-      include: { user: { select: { name: true } } },
-    });
+
+    const [total, postsData] = await Promise.all([
+      prisma.posts.count(),
+      prisma.posts.findMany({
+        orderBy: { created_at: "asc" },
+        include: { user: { select: { name: true } } },
+        skip,
+        take: limit,
+      }),
+    ]);
 
     const moddifiedPostData = postsData?.map((post) => ({
       ...post,
-      user: post.user.name,
+      user: post.user?.name ?? post.user,
     }));
 
-    return res.json({
+    return res.status(200).json({
       status: 200,
       message: "success",
       data: moddifiedPostData,
+      pagination: buildPaginationMeta(total, page, limit),
     });
   } catch (error) {
-    return res.json({
-      status: 500,
-      message: "Error fetching posts",
-      error: error.message,
-    });
+    return sendServerError(res, "Error fetching posts", error);
   }
 };
 
 export const getSinglePost = async (req, res) => {
   try {
-    const { id: pid } = req.params;
+    const pid = parsePositiveInt(req.params.id);
+    if (pid === null) {
+      return sendBadRequest(res, "Invalid post id: id must be a positive integer");
+    }
+    const prisma = getPrisma(req);
 
     const postData = await prisma.posts.findUnique({
       where: {
-        id: parseInt(pid),
+        id: pid,
       },
       include: {
         user: {
@@ -161,7 +242,7 @@ export const getSinglePost = async (req, res) => {
           },
         },
         contributionRequests: {
-          where: { postId: parseInt(pid), status: "Accepted" },
+          where: { postId: pid, status: "Accepted" },
           include: {
             requester: { select: { name: true, collegeName: true } },
           },
@@ -169,142 +250,180 @@ export const getSinglePost = async (req, res) => {
       },
     });
 
-    const { currentUserId } = req.query;
-    if (currentUserId) {
-      const postsData = await prisma.posts.findMany({
-        orderBy: { created_at: "asc" },
-        include: {
-          user: { select: { name: true } },
-          contributionRequests: {
-            where: { requesterId: parseInt(currentUserId) },
-            select: { status: true },
-          },
-        },
-      });
-
-      const moddifiedPostData = postsData?.map((post) => ({
-        ...post,
-        user: post.user.name,
-      }));
-
-      return res.json({
-        status: 200,
-        message: "success",
-        data: moddifiedPostData,
-      });
-    } else {
-      return res.json({
-        status: 200,
-        message: "success",
-        data: {
-          ...postData,
-          user: postData.user.name,
-          collegeName: postData.user.collegeName,
-        },
-      });
+    if (!postData) {
+      return sendNotFound(res, "Post not found");
     }
-  } catch (error) {
-    return res.json({
-      status: 500,
-      message: "Error getting post",
-      error: error,
-      error: error.message,
+
+    return res.status(200).json({
+      status: 200,
+      message: "success",
+      data: {
+        ...postData,
+        user: postData.user?.name ?? postData.user,
+        collegeName: postData.user?.collegeName ?? postData.collegeName,
+      },
     });
+  } catch (error) {
+    return sendServerError(res, "Error getting post", error);
   }
 };
 
 export const deletePost = async (req, res) => {
   try {
+    const postId = parsePositiveInt(req.params.id);
+    if (postId === null) {
+      return sendBadRequest(res, "Invalid post id: id must be a positive integer");
+    }
+    const prisma = getPrisma(req);
+
+    const existingPost = await prisma.posts.findUnique({
+      where: { id: postId },
+    });
+    if (!existingPost) {
+      return sendNotFound(res, "Post not found to delete");
+    }
+
     const resultPostDelete = await prisma.posts.delete({
       where: {
-        id: parseInt(req.params.id),
+        id: postId,
       },
     });
 
-    const databasePath = resultPostDelete.thumbnailImgURL;
-
-    const filePath = path.join(__dirname, "../routes", "uploads", databasePath);
-
-    if (!resultPostDelete) {
-      return res.json({ status: 401, message: "Post not found to delete" });
+    const databasePath = resultPostDelete?.thumbnailImgURL;
+    if (databasePath) {
+      const filePath = path.join(
+        __dirname,
+        "../routes",
+        "uploads",
+        databasePath
+      );
+      try {
+        await fs.promises.unlink(filePath);
+      } catch (error) {
+        if (error.code !== "ENOENT") {
+          throw error;
+        }
+      }
     }
 
-    await fs.promises.unlink(filePath);
-
-    return res.json({
+    return res.status(200).json({
       status: 200,
       message: "Post Deleted",
     });
   } catch (error) {
-    return res.json({
-      status: 500,
-      message: "Error deleting post",
-      error: error.message,
-    });
+    return sendServerError(res, "Error deleting post", error);
   }
 };
 
 //Update post Controller
+const UPDATABLE_POST_FIELDS = {
+  Title: "name",
+  name: "name",
+  Description: "description",
+  description: "description",
+  gitHubLink: "gitHubLink",
+  deployedLink: "deployedLink",
+  demoVideoLink: "demoVideoLink",
+  technologiesUsed: "technologiesUsed",
+  thumbnailImgURL: "thumbnailImgURL",
+};
 
 export const updatePost = async (req, res) => {
   try {
-  } catch (error) {
-    res.json({
-      status: 500,
-      message: "Internal server Error",
-      error: error.message,
+    const postId = parsePositiveInt(req.params.id);
+    if (postId === null) {
+      return sendBadRequest(res, "Invalid post id: id must be a positive integer");
+    }
+
+    const body = req.body || {};
+    const updateData = {};
+    for (const [field, column] of Object.entries(UPDATABLE_POST_FIELDS)) {
+      if (body[field] !== undefined) {
+        updateData[column] = body[field];
+      }
+    }
+    if (Object.keys(updateData).length === 0) {
+      return sendBadRequest(res, "Request body must include at least one updatable field");
+    }
+    if (updateData.technologiesUsed !== undefined) {
+      updateData.technologiesUsed = normalizeTechnologies(
+        updateData.technologiesUsed
+      );
+    }
+
+    const prisma = getPrisma(req);
+    const existingPost = await prisma.posts.findUnique({
+      where: { id: postId },
     });
+    if (!existingPost) {
+      return sendNotFound(res, "Post not found");
+    }
+
+    const updatedPost = await prisma.posts.update({
+      where: { id: postId },
+      data: updateData,
+    });
+
+    return res.status(200).json({
+      status: 200,
+      message: "Post updated successfully",
+      data: updatedPost,
+    });
+  } catch (error) {
+    return sendServerError(res, "Internal server Error", error);
   }
 };
 
 export const likePost = async (req, res) => {
   try {
-    const userId = req.body.userID.toString();
-    const postId = parseInt(req.body.id);
+    const userId = parsePositiveInt(req.body?.userID);
+    const postId = parsePositiveInt(req.body?.id);
+    if (userId === null || postId === null) {
+      return sendBadRequest(res, "Invalid userID or post id");
+    }
+    const userIdString = String(userId);
+    const prisma = getPrisma(req);
 
-    let postToLike = await prisma.posts.findUnique({
+    const postToLike = await prisma.posts.findUnique({
       where: {
         id: postId,
       },
     });
     if (!postToLike) {
-      return res.json({
-        status: 404,
-        message: "post not found",
-      });
+      return sendNotFound(res, "post not found");
     }
-    if (postToLike.likes.includes(userId)) {
-      return res.json({
-        status: "403",
-        message: "post already liked",
-      });
+    const currentLikes = Array.isArray(postToLike.likes) ? postToLike.likes : [];
+    if (currentLikes.includes(userIdString)) {
+      return sendBadRequest(res, "post already liked");
     }
     const updatedPost = await prisma.posts.update({
       where: {
         id: postId,
       },
       data: {
-        likes: [...postToLike.likes, userId],
+        likes: [...currentLikes, userIdString],
       },
     });
-    res.json({
+    return res.status(200).json({
       status: 200,
       message: "Post liked",
       likesCount: updatedPost.likes.length,
     });
   } catch (error) {
-    res.json({
-      status: 500,
-      message: "error while liking a post",
-      error: error.message,
-    });
+    return sendServerError(res, "error while liking a post", error);
   }
 };
 
 export const removeLikePost = async (req, res) => {
   try {
-    const userID = req.body.userID.toString();
-    const postID = parseInt(req.body.id);
+    const userID = parsePositiveInt(req.body?.userID);
+    const postID = parsePositiveInt(req.body?.id);
+    if (userID === null || postID === null) {
+      return sendBadRequest(res, "Invalid userID or post id");
+    }
+    const userIDString = String(userID);
+    const prisma = getPrisma(req);
+
     const postToRemoveLike = await prisma.posts.findUnique({
       where: {
         id: postID,
@@ -312,13 +431,13 @@ export const removeLikePost = async (req, res) => {
     });
 
     if (!postToRemoveLike) {
-      res.json({
-        status: 404,
-        message: "Post not Found",
-      });
+      return sendNotFound(res, "Post not Found");
     }
 
-    let updatedLikes = postToRemoveLike?.likes?.filter((id) => id !== userID);
+    const updatedLikes = (Array.isArray(postToRemoveLike.likes)
+      ? postToRemoveLike.likes
+      : []
+    ).filter((id) => id !== userIDString);
 
     const updatedPost = await prisma.posts.update({
       where: {
@@ -328,106 +447,124 @@ export const removeLikePost = async (req, res) => {
         likes: updatedLikes,
       },
     });
-    res.json({
+    return res.status(200).json({
       status: 200,
       message: "like removed",
       likesCount: updatedPost.likes.length,
     });
   } catch (error) {
-    res.json({
-      status: 500,
-      message: "error while liking a post",
-      error: error.message,
-    });
+    return sendServerError(res, "error while liking a post", error);
   }
 };
 
 export const getFilteredPosts = async (req, res) => {
   try {
-    const { keyword } = req.query;
-    const { collegeName } = req.query;
+    const rawKeyword = req.query.keyword;
+    const rawCollegeName = req.query.collegeName;
+    const keyword = typeof rawKeyword === "string" ? rawKeyword.trim() : "";
+    const collegeName =
+      typeof rawCollegeName === "string" ? rawCollegeName.trim() : "";
+
+    if (!keyword && !collegeName) {
+      return sendBadRequest(res, "Either keyword or collegeName is required");
+    }
+
+    const pagination = parsePagination(req.query);
+    if (pagination.error) {
+      return sendBadRequest(res, pagination.error);
+    }
+    const { page, limit, skip } = pagination;
+    const prisma = getPrisma(req);
+
     if (keyword) {
-      const posts = await prisma.posts.findMany({
-        where: {
-          OR: [
-            {
-              name: {
-                contains: keyword,
-                mode: "insensitive", // This makes the search case-insensitive
-              },
+      const where = {
+        OR: [
+          {
+            name: {
+              contains: keyword,
+              mode: "insensitive", // This makes the search case-insensitive
             },
-            {
-              description: {
-                contains: keyword,
-                mode: "insensitive",
-              },
+          },
+          {
+            description: {
+              contains: keyword,
+              mode: "insensitive",
             },
-            {
-              technologiesUsed: {
-                has: keyword.toUpperCase(),
-              },
+          },
+          {
+            technologiesUsed: {
+              has: keyword.toUpperCase(),
             },
-          ],
-        },
-        include: {
-          contributionRequests: true, // Include contribution requests if needed\
-          user: true,
-        },
-      });
+          },
+        ],
+      };
+      const [total, posts] = await Promise.all([
+        prisma.posts.count({ where }),
+        prisma.posts.findMany({
+          where,
+          include: {
+            contributionRequests: true, // Include contribution requests if needed
+            user: true,
+          },
+          skip,
+          take: limit,
+        }),
+      ]);
       const modifiedPosts = posts.map((post) => ({
         ...post,
-        user: post.user.name,
+        user: post.user?.name ?? post.user,
       }));
-      res.json({ status: 200, data: modifiedPosts, message: "success" });
-    }
-    if (collegeName) {
-      const postsData = await prisma.posts.findMany({
-        where: {
-          user: {
-            collegeName: collegeName,
-          },
-        },
-        select: {
-          id: true,
-          name: true,
-          description: true,
-          gitHubLink: true,
-          deployedLink: true,
-          demoVideoLink: true,
-          thumbnailImgURL: true,
-          technologiesUsed: true,
-          created_at: true,
-          user: {
-            select: {
-              name: true,
-              collegeName: true,
-            },
-          },
-          likes: true,
-        },
-      });
-
-      const modifiedPostsData = postsData
-        .map((post) => ({
-          ...post,
-          user: post.user.name,
-          collegeName: post.user.collegeName,
-          numLikes: post.likes.length,
-        }))
-        .sort((a, b) => b.numLikes - a.numLikes)
-        .slice(0, 3);
-
-      return res.json({
+      return res.status(200).json({
         status: 200,
         message: "success",
-        data: modifiedPostsData,
+        data: modifiedPosts,
+        pagination: buildPaginationMeta(total, page, limit),
       });
     }
-  } catch (error) {
-    res.json({
-      status: 500,
-      message: "Internal server error, cannot search",
-      error: error.message,
+
+    const postsData = await prisma.posts.findMany({
+      where: {
+        user: {
+          collegeName: collegeName,
+        },
+      },
+      select: {
+        id: true,
+        name: true,
+        description: true,
+        gitHubLink: true,
+        deployedLink: true,
+        demoVideoLink: true,
+        thumbnailImgURL: true,
+        technologiesUsed: true,
+        created_at: true,
+        user: {
+          select: {
+            name: true,
+            collegeName: true,
+          },
+        },
+        likes: true,
+      },
     });
+
+    const modifiedPostsData = postsData
+      .map((post) => ({
+        ...post,
+        user: post.user.name,
+        collegeName: post.user.collegeName,
+        numLikes: post.likes.length,
+      }))
+      .sort((a, b) => b.numLikes - a.numLikes)
+      .slice(0, 3);
+
+    return res.status(200).json({
+      status: 200,
+      message: "success",
+      data: modifiedPostsData,
+      pagination: buildPaginationMeta(modifiedPostsData.length, 1, 3),
+    });
+  } catch (error) {
+    return sendServerError(res, "Internal server error, cannot search", error);
   }
 };

@@ -1,157 +1,254 @@
-import prisma from "../db/db.config.js";
+import { getPrisma } from "../db/db.config.js";
+import { buildPaginationMeta, parsePagination } from "../utils/pagination.js";
+import {
+  parsePositiveInt,
+  sendBadRequest,
+  sendNotFound,
+  sendServerError,
+} from "../utils/httpResponses.js";
+
+const isNonEmptyString = (value) =>
+  typeof value === "string" && value.trim().length > 0;
+
+const parseRatingValue = (value) => {
+  if (typeof value === "number") {
+    return Number.isInteger(value) && value >= 0 && value <= 5 ? value : null;
+  }
+  if (typeof value === "string" && /^\d+$/.test(value.trim())) {
+    const parsed = Number(value.trim());
+    return Number.isInteger(parsed) && parsed >= 0 && parsed <= 5 ? parsed : null;
+  }
+  return null;
+};
 
 export const createContributionRequest = async (req, res) => {
   try {
+    const {
+      requesterId: rawRequesterId,
+      postId: rawPostId,
+      status,
+      interestDescription,
+      wishesToWorkOn,
+    } = req.body || {};
+
+    const requesterId = parsePositiveInt(rawRequesterId);
+    const postId = parsePositiveInt(rawPostId);
+    const invalidFields = [];
+    if (requesterId === null) invalidFields.push("requesterId");
+    if (postId === null) invalidFields.push("postId");
+    if (!isNonEmptyString(status)) invalidFields.push("status");
+    if (!isNonEmptyString(interestDescription)) {
+      invalidFields.push("interestDescription");
+    }
+    if (invalidFields.length > 0) {
+      return sendBadRequest(
+        res,
+        `Missing or invalid required fields: ${invalidFields.join(", ")}`,
+        invalidFields
+      );
+    }
+
+    const prisma = getPrisma(req);
+    const requester = await prisma.user.findUnique({
+      where: { id: requesterId },
+    });
+    if (!requester) {
+      return sendNotFound(res, "Requester not found");
+    }
+    const post = await prisma.posts.findUnique({
+      where: { id: postId },
+    });
+    if (!post) {
+      return sendNotFound(res, "Post not found");
+    }
+
     const result = await prisma.contributionRequests.create({
       data: {
-        requesterId: req.body.requesterId,
-        postId: req.body.postId,
-        status: req.body.status,
-        interestDescription: req.body.interestDescription,
-        wishesToWorkOn: req.body.wishesToWorkOn,
+        requesterId: requesterId,
+        postId: postId,
+        status: status,
+        interestDescription: interestDescription,
+        wishesToWorkOn:
+          typeof wishesToWorkOn === "string" ? wishesToWorkOn : "",
       },
     });
 
-    res.json({
+    return res.status(200).json({
       status: 200,
       data: result,
       message: "success",
     });
   } catch (error) {
-    res.json({
-      status: 500,
-      message: "Internal server Error",
-      error: error.message,
-    });
+    return sendServerError(res, "Internal server Error", error);
   }
 };
 
 export const updateContributionRequestStatus = async (req, res) => {
   try {
-    const { id, requesterId, postId, status } = req.body;
+    const { id: rawId, requesterId: rawRequesterId, postId: rawPostId, status } =
+      req.body || {};
+
+    const id = parsePositiveInt(rawId);
+    const requesterId = parsePositiveInt(rawRequesterId);
+    const postId = parsePositiveInt(rawPostId);
+    const invalidFields = [];
+    if (id === null) invalidFields.push("id");
+    if (requesterId === null) invalidFields.push("requesterId");
+    if (postId === null) invalidFields.push("postId");
+    if (!isNonEmptyString(status)) invalidFields.push("status");
+    if (invalidFields.length > 0) {
+      return sendBadRequest(
+        res,
+        `Missing or invalid required fields: ${invalidFields.join(", ")}`,
+        invalidFields
+      );
+    }
+
+    const prisma = getPrisma(req);
     const doesExist = await prisma.contributionRequests.findUnique({
-      where: {
-        id: id,
-        requesterId: requesterId,
-        postId: postId,
-      },
+      where: { id: id },
     });
-    if (!doesExist) {
-      return res.json({
-        status: 401,
-        message: "Request not found for the post",
-      });
+    if (
+      !doesExist ||
+      doesExist.requesterId !== requesterId ||
+      doesExist.postId !== postId
+    ) {
+      return sendNotFound(res, "Request not found for the post");
     }
 
     const result = await prisma.contributionRequests.update({
-      where: {
-        id: id,
-        requesterId: requesterId,
-        postId: postId,
-      },
+      where: { id: id },
       data: {
         status: status,
       },
     });
+
     //add the member to the chat room if status is accepted
     let chatRoomUserStatus = 500;
-    if (result && status == "Accepted") {
+    if (result && status === "Accepted") {
       const chatRoom = await prisma.chatRoom.findUnique({
-        where: { postId: parseInt(postId) },
+        where: { postId: postId },
       });
-      const res = await prisma.chatRoomMember.create({
+      if (!chatRoom) {
+        return sendNotFound(res, "Chat room not found for the post");
+      }
+      const chatRoomMember = await prisma.chatRoomMember.create({
         data: {
           userId: requesterId,
           chatRoomId: chatRoom.id,
         },
       });
-      if (res) {
+      if (chatRoomMember) {
         chatRoomUserStatus = 200;
       }
     }
-    return res.json({
+    return res.status(200).json({
       status: 200,
       message: "success",
       data: result,
       chatRoomUserStatus: chatRoomUserStatus,
     });
   } catch (error) {
-    res.json({
-      status: 500,
-      message: "Internal server error",
-      error: error.message,
-    });
+    return sendServerError(res, "Internal server error", error);
   }
 };
 
 export const getContributionRequests = async (req, res) => {
   try {
-    const { userId } = req.query;
-    // console.log(userId);
-    const user = await prisma.user.findUnique({
-      where: {
-        id: parseInt(userId),
-      },
+    const userId = parsePositiveInt(req.query.userId);
+    if (userId === null) {
+      return sendBadRequest(res, "Invalid userId: userId must be a positive integer");
+    }
+    const pagination = parsePagination(req.query);
+    if (pagination.error) {
+      return sendBadRequest(res, pagination.error);
+    }
+    const { page, limit, skip } = pagination;
+    const prisma = getPrisma(req);
 
-      include: {
-        posts: {
-          orderBy: {
-            created_at: "asc",
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+    });
+    if (!user) {
+      return sendNotFound(res, "User not found");
+    }
+
+    const where = { post: { userId: userId } };
+    const [total, requests] = await Promise.all([
+      prisma.contributionRequests.count({ where }),
+      prisma.contributionRequests.findMany({
+        where,
+        orderBy: {
+          created_at: "asc",
+        },
+        include: {
+          requester: {
+            select: {
+              name: true,
+              collegeName: true,
+              email: true,
+            },
           },
-          include: {
-            contributionRequests: {
-              include: {
-                requester: {
-                  select: {
-                    name: true,
-                    collegeName: true,
-                    email: true,
-                  },
-                },
-              },
+          post: {
+            select: {
+              id: true,
+              name: true,
             },
           },
         },
-      },
+        skip,
+        take: limit,
+      }),
+    ]);
+
+    const contributionRequests = requests.map((request) => ({
+      ...request,
+      requesterName: request.requester?.name,
+      collegeName: request.requester?.collegeName,
+      postName: request.post?.name,
+    }));
+
+    return res.status(200).json({
+      status: 200,
+      message: "success",
+      data: contributionRequests,
+      pagination: buildPaginationMeta(total, page, limit),
     });
-
-    if (!user) {
-      return res.status(404).json({ message: "User not found" });
-    }
-
-    const contributionRequests = user.posts.flatMap((post) =>
-      post.contributionRequests.map((request) => ({
-        ...request,
-        requesterName: request.requester.name,
-        collegeName: request.requester.collegeName,
-        postName: post.name,
-      }))
-    );
-    // console.log(contributionRequests);
-    res.json({ status: 200, message: "success", data: contributionRequests });
   } catch (error) {
-    return res.json({
-      status: 500,
-      message: "Internal server Error",
-      error: error.message,
-    });
+    return sendServerError(res, "Internal server Error", error);
   }
 };
 
 export const getMyContributionRequests = async (req, res) => {
   try {
-    const { userId } = req.query;
-    const contributionRequests = await prisma.contributionRequests.findMany({
-      where: { requesterId: parseInt(userId) },
-      include: {
-        post: {
-          include: {
-            user: { select: { name: true } },
+    const userId = parsePositiveInt(req.query.userId);
+    if (userId === null) {
+      return sendBadRequest(res, "Invalid userId: userId must be a positive integer");
+    }
+    const pagination = parsePagination(req.query);
+    if (pagination.error) {
+      return sendBadRequest(res, pagination.error);
+    }
+    const { page, limit, skip } = pagination;
+    const prisma = getPrisma(req);
+
+    const where = { requesterId: userId };
+    const [total, contributionRequests] = await Promise.all([
+      prisma.contributionRequests.count({ where }),
+      prisma.contributionRequests.findMany({
+        where,
+        include: {
+          post: {
+            include: {
+              user: { select: { name: true } },
+            },
           },
         },
-      },
-      orderBy: { created_at: "desc" },
-    });
+        orderBy: { created_at: "desc" },
+        skip,
+        take: limit,
+      }),
+    ]);
 
     const modifiedContributionRequests = contributionRequests.map(
       (request) => ({
@@ -161,46 +258,63 @@ export const getMyContributionRequests = async (req, res) => {
         wishesToWorkOn: request.wishesToWorkOn,
         created_at: request.created_at,
         post: {
-          id: request.post.id,
-          name: request.post.name,
-          description: request.post.description,
-          user: request.post.user.name,
+          id: request.post?.id,
+          name: request.post?.name,
+          description: request.post?.description,
+          user: request.post?.user?.name,
         },
       })
     );
-    res.json({
-      status: 500,
+    return res.status(200).json({
+      status: 200,
       message: "success",
       data: modifiedContributionRequests,
+      pagination: buildPaginationMeta(total, page, limit),
     });
   } catch (error) {
-    res.json({
-      status: 500,
-      message: "Internal Server Error",
-      error: error.message,
-    });
+    return sendServerError(res, "Internal Server Error", error);
   }
 };
 
 export const updateContributionRequestRating = async (req, res) => {
   try {
-    const { reqId, value } = req.body;
-    const result = await prisma.contributionRequests.update({
-      where: { id: parseInt(reqId) },
+    const { reqId: rawReqId, value } = req.body || {};
+    const reqId = parsePositiveInt(rawReqId);
+    const rating = parseRatingValue(value);
+    const invalidFields = [];
+    if (reqId === null) invalidFields.push("reqId");
+    if (rating === null) invalidFields.push("value");
+    if (invalidFields.length > 0) {
+      return sendBadRequest(
+        res,
+        `Missing or invalid required fields: ${invalidFields.join(", ")}`,
+        invalidFields
+      );
+    }
+
+    const prisma = getPrisma(req);
+    const existingRequest = await prisma.contributionRequests.findUnique({
+      where: { id: reqId },
+    });
+    if (!existingRequest) {
+      return sendNotFound(res, "Contribution request not found");
+    }
+
+    await prisma.contributionRequests.update({
+      where: { id: reqId },
       data: {
-        rating: value,
+        rating: rating,
       },
     });
-    res.json({
+    return res.status(200).json({
       status: 200,
       message: "success",
-      //  data: result,
     });
   } catch (error) {
-    res.json({
-      status: 200,
-      message: "Internal server error cannot update rating",
-      error: error.message,
-    });
+    return sendServerError(
+      res,
+      "Internal server error cannot update rating",
+      error
+    );
   }
 };

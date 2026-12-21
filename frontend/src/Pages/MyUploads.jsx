@@ -6,42 +6,66 @@ import PostCard from "../Components/PostCard";
 import Spinner from "../Components/Spinner";
 import showDeleteConfirm from "../Components/confirmModal";
 import toast from "react-hot-toast";
-import { Button, Empty } from "antd";
+import { Button, Empty, Pagination } from "antd";
 import { useNavigate } from "react-router-dom";
 import { BsPostcardHeartFill } from "react-icons/bs";
+
+const PAGE_LIMIT = 10;
+
 const MyUploads = () => {
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
   const [selectedTab, setSelectedTab] = useState({
     current: "myPosts",
   });
-  const fetchData = async () => {
-    setLoading(true);
-    const { data } = await axios.get("/api/v1/posts/getPosts", {
-      params: { userId: auth?.user?.id },
-    });
-    setPosts(data?.data);
-    setLoading(false);
-  };
   const [auth, setAuth] = useAuth();
   const [posts, setPosts] = useState([]);
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState(null);
+
+  const fetchData = async (targetPage = page) => {
+    setLoading(true);
+    try {
+      const { data } = await axios.get("/api/v1/posts/getPosts", {
+        params: {
+          userId: auth?.user?.id,
+          page: targetPage,
+          limit: PAGE_LIMIT,
+        },
+      });
+      setPosts(data?.data || []);
+      setPagination(data?.pagination || null);
+      setPage(data?.pagination?.page ?? targetPage);
+    } catch (error) {
+      console.log(error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const deletePost = async ({ id }) => {
     try {
       const status = await showDeleteConfirm();
       if (id && status) {
-        const { data } = await axios.delete(`/api/v1/posts/deletePost/${id}`);
-        fetchData();
-        if (data?.status == 200) {
-          toast.success("Post deleted");
-        }
+        const { data } = await axios.delete(
+          `/api/v1/posts/deletePost/${id}`
+        );
+        toast.success(data?.message || "Post deleted");
+        await fetchData(page);
       }
     } catch (error) {
       console.log(error);
+      const message =
+        error?.response?.data?.message || "Error deleting post";
+      toast.error(message);
     }
   };
+
   useEffect(() => {
-    fetchData();
+    fetchData(1);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
   return (
     <>
       <div>
@@ -63,6 +87,18 @@ const MyUploads = () => {
               edit
             />
           ))}
+        </div>
+      )}
+
+      {pagination?.totalPages > 1 && (
+        <div className="flex justify-center mt-6">
+          <Pagination
+            current={pagination.page}
+            pageSize={pagination.limit}
+            total={pagination.total}
+            onChange={(nextPage) => fetchData(nextPage)}
+            showSizeChanger={false}
+          />
         </div>
       )}
 

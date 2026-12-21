@@ -1,7 +1,6 @@
 import { Select, Tag } from "antd";
 import React, { lazy } from "react";
 
-// eslint-disable-next-line react/prop-types
 const TechSelect = ({ techList, setTechList }) => {
   const options = [
     {
@@ -52,7 +51,6 @@ const TechSelect = ({ techList, setTechList }) => {
   ];
 
   const tagRender = (props) => {
-    // eslint-disable-next-line react/prop-types
     const { label, value, closable, onClose } = props;
     const onPreventMouseDown = (event) => {
       event.preventDefault();

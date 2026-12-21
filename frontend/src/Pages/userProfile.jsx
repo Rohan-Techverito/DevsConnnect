@@ -3,17 +3,22 @@ import AdminMenu from "../Components/AdminMenu";
 import { Alert, Button, Form, Input } from "antd";
 import { GrUpdate } from "react-icons/gr";
 import { useAuth } from "../contexts/authContext";
-import { Avatar, List } from "antd";
+import { Avatar, List, Pagination } from "antd";
 import axios from "axios";
 import dayjs from "dayjs";
 import { Link } from "react-router-dom";
 import LoadingCard from "../Components/loadingCard";
 import { IoGitPullRequestSharp } from "react-icons/io5";
 import { ImProfile } from "react-icons/im";
+
+const PAGE_LIMIT = 10;
+
 const UserProfile = () => {
   const [auth, setAuth] = useAuth();
   const [requests, setRequests] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState(null);
   const [initValues, setInitValues] = useState({});
   const [selectedTab, setSelectedTab] = useState({
     current: "myProfile",
@@ -35,22 +40,32 @@ const UserProfile = () => {
     //   console.log(error.message);
     // }
   };
-  const fetchData = async () => {
+  const fetchData = async (targetPage = page) => {
     try {
       setLoading(true);
       const { data } = await axios.get(
         "/api/v1/posts/contributionRequests/getMyRequests",
-        { params: { userId: auth?.user?.id } }
+        {
+          params: {
+            userId: auth?.user?.id,
+            page: targetPage,
+            limit: PAGE_LIMIT,
+          },
+        }
       );
 
-      setRequests(data?.data);
-      setLoading(false);
+      setRequests(data?.data || []);
+      setPagination(data?.pagination || null);
+      setPage(data?.pagination?.page ?? targetPage);
     } catch (error) {
       console.log(error.message);
+    } finally {
+      setLoading(false);
     }
   };
   useEffect(() => {
-    fetchData();
+    fetchData(1);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [auth?.user]);
 
   return (
@@ -193,6 +208,17 @@ const UserProfile = () => {
                       </List.Item>
                     )}
                   />
+                  {pagination?.totalPages > 1 && (
+                    <div className="flex justify-center mt-4">
+                      <Pagination
+                        current={pagination.page}
+                        pageSize={pagination.limit}
+                        total={pagination.total}
+                        onChange={(nextPage) => fetchData(nextPage)}
+                        showSizeChanger={false}
+                      />
+                    </div>
+                  )}
                 </>
               ) : loading ? (
                 <LoadingCard />
