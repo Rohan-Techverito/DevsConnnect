@@ -2,32 +2,59 @@ import prisma from "../db/db.config.js";
 import fs from "fs";
 import path, { dirname } from "path";
 import { fileURLToPath } from "url";
+import { validateCreatePostPayload } from "../utils/postValidation.js";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+
+const removeUploadedFile = async (file) => {
+  if (!file || (!file.path && !file.filename)) return;
+
+  const filePath =
+    file.path || path.join(__dirname, "../routes/uploads", file.filename);
+  try {
+    await fs.promises.unlink(filePath);
+  } catch {
+    // Ignore cleanup failures so they do not mask the original response.
+  }
+};
+
 export const createPost = async (req, res) => {
   try {
-    const {
-      Title,
-      Description,
-      gitHubLink,
-      deployedLink,
-      demoVideoLink,
-      technologiesUsed,
-      userId,
-    } = req.body;
+    const { valid, errors, data } = validateCreatePostPayload({
+      body: req.body,
+      file: req.file,
+    });
 
-    const uploadedFile = req.file;
+    if (!valid) {
+      await removeUploadedFile(req.file);
+      return res.status(400).json({
+        status: 400,
+        message: "Invalid post data",
+        errors,
+      });
+    }
+
+    const uploadedFile = data.file;
+    if (!uploadedFile || !uploadedFile.filename) {
+      await removeUploadedFile(uploadedFile);
+      return res.status(400).json({
+        status: 400,
+        message: "Invalid post data",
+        errors: { thumbnailImage: "Thumbnail image is required" },
+      });
+    }
+
     const thumbnailImgURL = `/${uploadedFile.filename}`;
     const uploadResult = await prisma.posts.create({
       data: {
-        name: Title,
-        description: Description,
-        gitHubLink: gitHubLink,
-        deployedLink: deployedLink,
-        demoVideoLink: demoVideoLink,
-        technologiesUsed: [...technologiesUsed.split(",")],
+        name: data.Title,
+        description: data.Description,
+        gitHubLink: data.gitHubLink,
+        deployedLink: data.deployedLink,
+        demoVideoLink: data.demoVideoLink,
+        technologiesUsed: data.technologiesUsed,
         thumbnailImgURL: thumbnailImgURL,
-        userId: parseInt(userId),
+        userId: data.userId,
       },
     });
     // if (uploadResult) {
@@ -35,7 +62,8 @@ export const createPost = async (req, res) => {
     // }
     return res.json({ status: 200, message: "Post uploaded successfully" });
   } catch (error) {
-    return res.json({
+    await removeUploadedFile(req.file);
+    return res.status(500).json({
       status: 500,
       message: "Error while uploading post ",
       error: error.message,

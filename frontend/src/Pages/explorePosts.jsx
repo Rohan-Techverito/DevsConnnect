@@ -28,6 +28,7 @@ const ExplorePosts = () => {
 
   useEffect(() => {
     fetchData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleSearch = async (value) => {
