@@ -7,6 +7,7 @@ import { PlusOutlined } from "@ant-design/icons";
 import urlRegex from "url-regex";
 import { DiGithubBadge } from "react-icons/di";
 import { useAuth } from "../contexts/authContext";
+const MAX_TITLE_LENGTH = 500;
 const UploadPost = () => {
   const [techList, setTechList] = useState([]);
   const [thumbnailImage, setThumbnailImage] = useState(null);
@@ -117,9 +118,19 @@ const UploadPost = () => {
               <Form.Item
                 label="Project Title"
                 name={"Title"}
-                rules={[{ required: true }]}
+                rules={[
+                  { required: true },
+                  {
+                    max: MAX_TITLE_LENGTH,
+                    message: `Project title cannot exceed ${MAX_TITLE_LENGTH} characters`,
+                  },
+                ]}
               >
-                <Input placeholder="Enter title of your project" />
+                <Input
+                  placeholder="Enter title of your project"
+                  maxLength={MAX_TITLE_LENGTH}
+                  showCount
+                />
               </Form.Item>
               <Form.Item name={"technologiesUsed"} label="Technologies Used">
                 <Select
