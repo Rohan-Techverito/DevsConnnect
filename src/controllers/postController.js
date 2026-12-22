@@ -4,6 +4,8 @@ import path, { dirname } from "path";
 import { fileURLToPath } from "url";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+const MAX_TITLE_LENGTH = 500;
+
 export const createPost = async (req, res) => {
   try {
     const {
@@ -15,6 +17,20 @@ export const createPost = async (req, res) => {
       technologiesUsed,
       userId,
     } = req.body;
+
+    if (typeof Title !== "string") {
+      return res.status(400).json({
+        status: 400,
+        message: "Title is required and must be a string",
+      });
+    }
+
+    if (Title.length > MAX_TITLE_LENGTH) {
+      return res.status(400).json({
+        status: 400,
+        message: `Title cannot exceed ${MAX_TITLE_LENGTH} characters`,
+      });
+    }
 
     const uploadedFile = req.file;
     const thumbnailImgURL = `/${uploadedFile.filename}`;
