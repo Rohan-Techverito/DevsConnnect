@@ -61,7 +61,7 @@ https://production-devsconnnect.onrender.com/
 
 All API routes are grouped under `/api/v1` as defined in `src/routes/index.js`.
 
-- **User accounts and auth**: registration with bcrypt-hashed passwords, login returning a JWT, protected route checks via `requireSignIn`, and college name lookup (`src/controllers/userController.js`).
+- **User accounts and auth**: registration with bcrypt-hashed passwords, login returning a JWT, protected route checks via `isSignedIn`, and college name lookup (`src/controllers/userController.js`).
 - **Project posts**: create, read, update and delete project posts, thumbnail uploads via multer, likes, and technology tags stored as a string array (`src/controllers/postController.js`).
 - **Contribution requests**: request to contribute to a post with a status, interest description, wishes to work on and a rating, limited to one request per requester per post, with status updates that add the requester to the post chat room when accepted (`src/controllers/contriReqController.js`).
 - **Connections**: follow and unfollow other users to build a connections/followers network (`src/controllers/connectionController.js`).

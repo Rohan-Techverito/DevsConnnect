@@ -1,6 +1,6 @@
 import { Router } from "express";
 import multer from "multer";
-import { requireSignIn } from "../middlewares/authMiddleware.js";
+import { isSignedIn } from "../middlewares/authMiddleware.js";
 import {
   createPost,
   deletePost,
