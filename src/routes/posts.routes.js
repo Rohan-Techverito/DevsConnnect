@@ -6,7 +6,7 @@ import {
   deletePost,
   getAllPosts,
   getFilteredPosts,
-  getSinglePost,
+  getPost,
   likePost,
   removeLikePost,
   updatePost,
@@ -26,7 +26,7 @@ const postRoutes = Router();
 
 postRoutes.post("/createPost", upload.single("thumbnailImage"), createPost);
 postRoutes.get("/getPosts", getAllPosts);
-postRoutes.get("/getPost/:id", getSinglePost);
+postRoutes.get("/getPost/:id", getPost);
 postRoutes.delete("/deletePost/:id", deletePost);
 postRoutes.patch("/ipdatePost/:id", updatePost);
 postRoutes.put("/addLike", likePost);

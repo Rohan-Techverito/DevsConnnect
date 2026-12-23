@@ -145,7 +145,7 @@ export const getAllPosts = async (req, res) => {
   }
 };
 
-export const getSinglePost = async (req, res) => {
+export const getPost = async (req, res) => {
   try {
     const { id: pid } = req.params;
 
