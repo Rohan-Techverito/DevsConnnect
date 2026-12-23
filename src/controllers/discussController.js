@@ -1,5 +1,5 @@
 import prisma from "../db/db.config.js";
-export const getChatRoomsList = async (req, res) => {
+export const getChatRooms = async (req, res) => {
   try {
     const { userId } = req.query;
 
