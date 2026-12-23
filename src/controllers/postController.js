@@ -45,30 +45,6 @@ export const createPost = async (req, res) => {
 
 export const getAllPosts = async (req, res) => {
   try {
-    // console.log(req.query);
-    // if (req?.query?.collage) {
-    //   const postsData = await prisma.posts.findMany({
-    //     where: {
-    //       collage: req.query.userId,
-    //     },
-    //     orderBy: {
-    //       created_at: "asc",
-    //     },
-    //     include: {
-    //       user: {
-    //         select: {
-    //           name: true,
-    //         },
-    //       },
-    //     },
-    //   });
-    //   return res.json({
-    //     status: 200,
-    //     message: "success",
-    //     data: postsData,
-    //   });
-    // }
-
     if (req?.query?.userId) {
       const postsData = await prisma.posts.findMany({
         where: {
