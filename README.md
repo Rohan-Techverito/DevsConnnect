@@ -1,4 +1,4 @@
-<h1 align="center" id="title">DevsConnect</h1>
+<h1 align="center" id="title">DevOrbit</h1>
 
 <p id="description">A platform to share projects request others to contribute in their projects dicuss like and collaborate.</p>
 
