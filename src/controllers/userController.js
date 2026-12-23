@@ -3,7 +3,7 @@ import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import dotenv from "dotenv";
 dotenv.config();
-export const createUser = async (req, res) => {
+export const addUser = async (req, res) => {
   const { mobileNo, name, password, email, collegeName } = req.body;
 
   const result = await prisma.User.findUnique({
